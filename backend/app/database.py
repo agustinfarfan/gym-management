@@ -1,0 +1,46 @@
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, declarative_base
+from app.config import get_settings
+
+settings = get_settings()
+
+engine = create_engine(
+    settings.DATABASE_URL,
+    pool_pre_ping=True,
+    pool_size=10,
+    max_overflow=20,
+    echo=settings.DEBUG,
+)
+
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+Base = declarative_base()
+
+
+def init_db():
+    """Crea todas las tablas definidas en los modelos si no existen."""
+    from app.models import socio, pago, admin, rutina, sucursal, historial_socio  # noqa: F401
+    Base.metadata.create_all(bind=engine)
+    
+    # Seeders para Administradores
+    db = SessionLocal()
+    from app.models.admin import Administrador
+    
+    try:
+        if not db.query(Administrador).first():
+            from app.services.auth_service import get_password_hash
+            default_admin = Administrador(
+                nombre="Admin",
+                apellido="Principal",
+                email="admin@gymmanager.com",
+                password_hash=get_password_hash("admin123"),
+                rol="admin",
+                activo=True
+            )
+            db.add(default_admin)
+            db.commit()
+    except Exception as e:
+        print(f"Error seeding database: {e}")
+        db.rollback()
+    finally:
+        db.close()

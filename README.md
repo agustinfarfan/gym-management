@@ -1,0 +1,89 @@
+# 💪 GymManager — Sistema de Gestión de Gimnasio
+
+Prototipo/MVP de un sistema de gestión multi-sucursal con arquitectura de tres capas.
+
+## 🏗️ Stack Tecnológico
+
+| Capa | Tecnología |
+|------|-----------|
+| **Frontend** | React (Vite), React Router, Axios, Tailwind CSS |
+| **Backend** | Python 3, FastAPI, Pydantic, Uvicorn |
+| **Base de Datos** | SQL Server (SQLAlchemy ORM) |
+| **Seguridad** | JWT (JSON Web Tokens) |
+
+## 📁 Estructura del Proyecto
+
+```
+Prototipo/
+├── backend/           # API REST (FastAPI)
+│   ├── app/
+│   │   ├── main.py          # Entry point
+│   │   ├── config.py        # Settings (.env)
+│   │   ├── database.py      # SQLAlchemy
+│   │   ├── models/          # ORM models
+│   │   ├── schemas/         # Pydantic DTOs
+│   │   ├── routers/         # API endpoints
+│   │   ├── services/        # Business logic
+│   │   └── utils/           # JWT, hashing
+│   ├── requirements.txt
+│   └── .env
+├── frontend/          # SPA (React + Vite)
+│   ├── src/
+│   │   ├── api/             # Axios config
+│   │   ├── context/         # AuthContext
+│   │   ├── components/      # Layout, Sidebar, DataTable
+│   │   └── pages/           # Dashboard, Socios, Pagos, Rutinas, Entrenadores
+│   └── package.json
+└── README.md
+```
+
+## 🚀 Cómo Ejecutar
+
+### Backend
+
+```bash
+cd backend
+python -m venv venv
+venv\Scripts\activate          # Windows
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+> **Nota:** Asegurate de tener SQL Server corriendo y configurar las credenciales en `backend/.env`.
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+El frontend corre en `http://localhost:5173` y el backend en `http://localhost:8000`.
+
+## 🔌 Endpoints de la API
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `POST` | `/auth/login` | Login (devuelve JWT) |
+| `POST` | `/socios/` | Alta de socio |
+| `GET` | `/socios/` | Listado con filtros |
+| `GET` | `/socios/{id}` | Detalle |
+| `PUT` | `/socios/{id}` | Actualización |
+| `DELETE` | `/socios/{id}` | Baja lógica |
+| `POST` | `/pagos/` | Registro de pago |
+| `GET` | `/pagos/` | Listado con filtros |
+| `PUT` | `/pagos/{id}` | Confirmar/rechazar |
+| `POST` | `/admin/` | Alta entrenador |
+| `GET` | `/admin/` | Listado |
+| `PUT` | `/admin/{id}` | Actualización |
+| `DELETE` | `/admin/{id}` | Baja lógica |
+| `POST` | `/rutinas/` | Asignar rutina |
+| `GET` | `/rutinas/socio/{id}` | Rutinas por socio |
+| `PUT` | `/rutinas/{id}` | Actualización |
+
+## 📖 Documentación Interactiva
+
+Con el backend corriendo, visitá:
+- **Swagger UI:** http://localhost:8000/docs
+- **ReDoc:** http://localhost:8000/redoc

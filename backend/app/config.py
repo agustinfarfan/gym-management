@@ -1,0 +1,40 @@
+from pydantic_settings import BaseSettings
+from functools import lru_cache
+
+
+class Settings(BaseSettings):
+    """Configuración centralizada del backend. Lee variables desde .env"""
+
+    # Database
+    DB_SERVER: str = "localhost"
+    DB_NAME: str = "gimnasio_db"
+    DB_USER: str = "sa"
+    DB_PASSWORD: str = ""
+    DB_DRIVER: str = "ODBC Driver 17 for SQL Server"
+
+    # JWT
+    SECRET_KEY: str = "clave-secreta-cambiar-en-produccion"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
+    # App
+    APP_NAME: str = "Sistema de Gestión - Gimnasio"
+    DEBUG: bool = True
+
+    @property
+    def DATABASE_URL(self) -> str:
+        driver_encoded = self.DB_DRIVER.replace(" ", "+")
+        return (
+            f"mssql+pyodbc://{self.DB_USER}:{self.DB_PASSWORD}"
+            f"@{self.DB_SERVER}/{self.DB_NAME}"
+            f"?driver={driver_encoded}"
+        )
+
+    class Config:
+        env_file = ".env"
+        extra = "ignore"
+
+
+@lru_cache()
+def get_settings() -> Settings:
+    return Settings()

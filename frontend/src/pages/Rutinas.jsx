@@ -1,0 +1,364 @@
+import { useState, useEffect } from 'react';
+import api from '../api/axiosConfig';
+
+export default function Rutinas() {
+  const [activeTab, setActiveTab] = useState('plantillas');
+  const [socios, setSocios] = useState([]);
+  const [selectedSocio, setSelectedSocio] = useState('');
+  const [rutinas, setRutinas] = useState([]);
+  const [plantillas, setPlantillas] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  // Modals state
+  const [showModal, setShowModal] = useState(false); // For Creating/Editing
+  const [viewing, setViewing] = useState(null); // For viewing details
+  const [showAssignModal, setShowAssignModal] = useState(null); // The plantilla to assign
+  
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ nombre: '', descripcion: '', fecha_inicio: '', fecha_fin: '', contenido: '' });
+  
+  // Assign state
+  const [selectedSociosIds, setSelectedSociosIds] = useState([]);
+
+  useEffect(() => {
+    api.get('/socios/').then((res) => setSocios(res.data)).catch(() => {});
+    fetchPlantillas();
+  }, []);
+
+  const fetchPlantillas = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get('/rutinas/plantillas');
+      setPlantillas(res.data);
+    } catch { setPlantillas([]); }
+    setLoading(false);
+  };
+
+  const fetchRutinas = async (socioId) => {
+    if (!socioId) { setRutinas([]); return; }
+    setLoading(true);
+    try {
+      const res = await api.get(`/rutinas/socio/${socioId}`);
+      setRutinas(res.data);
+    } catch { setRutinas([]); }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    if (activeTab === 'asignaciones') {
+      fetchRutinas(selectedSocio);
+    }
+  }, [selectedSocio, activeTab]);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({ nombre: '', descripcion: '', fecha_inicio: '', fecha_fin: '', contenido: '' });
+    setShowModal(true);
+  };
+
+  const openEdit = (r) => {
+    setEditing(r);
+    setForm({
+      nombre: r.nombre,
+      descripcion: r.descripcion || '',
+      fecha_inicio: r.fecha_inicio || '',
+      fecha_fin: r.fecha_fin || '',
+      contenido: r.contenido || ''
+    });
+    setShowModal(true);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const payload = { ...form };
+    if (!payload.fecha_inicio) delete payload.fecha_inicio;
+    if (!payload.fecha_fin) delete payload.fecha_fin;
+    if (!payload.contenido) delete payload.contenido;
+
+    // Si estamos editando una rutina asignada (no es plantilla), mantenemos el socio_id
+    if (editing && editing.socio_id) {
+      payload.socio_id = editing.socio_id;
+    }
+
+    try {
+      if (editing) {
+        await api.put(`/rutinas/${editing.id}`, payload);
+      } else {
+        // Al crear (sólo creamos plantillas) no enviamos socio_id
+        await api.post('/rutinas/', payload);
+      }
+      setShowModal(false);
+      if (activeTab === 'plantillas') fetchPlantillas();
+      else fetchRutinas(selectedSocio);
+      
+      if (viewing) {
+        setViewing({ ...viewing, ...payload });
+      }
+    } catch { /* handle */ }
+  };
+
+  const handleDelete = async (id, isPlantilla) => {
+    if (!confirm('¿Seguro que deseas eliminar esta rutina permanentemente?')) return;
+    try {
+      await api.delete(`/rutinas/${id}`);
+      setViewing(null);
+      if (isPlantilla) fetchPlantillas();
+      else fetchRutinas(selectedSocio);
+    } catch { /* handle */ }
+  };
+
+  const handleAssign = async () => {
+    if (selectedSociosIds.length === 0) return;
+    try {
+      await api.post(`/rutinas/${showAssignModal.id}/asignar`, { socios_ids: selectedSociosIds });
+      setShowAssignModal(null);
+      setSelectedSociosIds([]);
+      alert(`Rutina asignada a ${selectedSociosIds.length} socio(s) exitosamente.`);
+    } catch {
+      alert('Ocurrió un error al asignar la rutina.');
+    }
+  };
+
+  const toggleSocioSelection = (id) => {
+    if (selectedSociosIds.includes(id)) {
+      setSelectedSociosIds(selectedSociosIds.filter((s) => s !== id));
+    } else {
+      setSelectedSociosIds([...selectedSociosIds, id]);
+    }
+  };
+
+  const estadoBadge = (e) => {
+    if (!e) return null;
+    const map = { activa: 'badge-success', completada: 'badge-info', cancelada: 'badge-danger' };
+    return <span className={map[e] || 'badge-info'}>{e}</span>;
+  };
+
+  const renderRoutineCard = (r, isPlantilla) => (
+    <div key={r.id} className="card hover:border-primary-500/30 transition-colors flex flex-col">
+      <div className="flex justify-between items-start mb-3">
+        <h3 className="font-semibold text-gray-100 text-lg">{r.nombre}</h3>
+        {!isPlantilla && estadoBadge(r.estado)}
+      </div>
+      {r.descripcion && <p className="text-gray-400 text-sm mb-3 line-clamp-2">{r.descripcion}</p>}
+      <div className="mt-auto pt-4 flex gap-3 flex-wrap">
+        <button onClick={() => setViewing(r)} className="btn-secondary py-1.5 px-3 text-sm">Ver Detalle</button>
+        {isPlantilla && (
+          <button onClick={() => { setShowAssignModal(r); setSelectedSociosIds([]); }} className="text-emerald-400 hover:text-emerald-300 text-sm font-medium px-2">
+            Asignar a Socios
+          </button>
+        )}
+        <button onClick={() => openEdit(r)} className="text-primary-400 hover:text-primary-300 text-sm font-medium px-2">Editar</button>
+        <button onClick={() => handleDelete(r.id, isPlantilla)} className="text-red-400 hover:text-red-300 text-sm font-medium px-2">Eliminar</button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <div className="animate-fade-in flex flex-col min-h-[80vh]">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-100">Rutinas</h1>
+            <p className="text-gray-500 mt-1">Gestión de plantillas y rutinas de socios</p>
+          </div>
+          {activeTab === 'plantillas' && (
+            <button onClick={openCreate} className="btn-primary">+ Nueva Plantilla</button>
+          )}
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-4 border-b border-gray-700/50 mb-6">
+          <button
+            onClick={() => setActiveTab('plantillas')}
+            className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
+              activeTab === 'plantillas' ? 'border-primary-500 text-primary-400' : 'border-transparent text-gray-400 hover:text-gray-200'
+            }`}
+          >
+            Plantillas Base
+          </button>
+          <button
+            onClick={() => setActiveTab('asignaciones')}
+            className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
+              activeTab === 'asignaciones' ? 'border-primary-500 text-primary-400' : 'border-transparent text-gray-400 hover:text-gray-200'
+            }`}
+          >
+            Asignaciones por Socio
+          </button>
+        </div>
+
+        {/* CONTENIDO TABS */}
+        <div className="flex-grow">
+          {activeTab === 'plantillas' && (
+            <div>
+              {loading ? (
+                <div className="flex items-center justify-center py-12"><div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" /></div>
+              ) : plantillas.length === 0 ? (
+                <div className="card text-center py-12">
+                  <p className="text-gray-500 text-lg">No hay plantillas de rutinas creadas.</p>
+                  <p className="text-gray-600 mt-2 text-sm">Creá una plantilla base para luego asignarla a los socios.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">
+                  {plantillas.map(p => renderRoutineCard(p, true))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'asignaciones' && (
+            <div className="animate-fade-in">
+              <div className="mb-6">
+                <label className="label">Seleccionar Socio</label>
+                <select className="input-field max-w-md" value={selectedSocio} onChange={(e) => setSelectedSocio(e.target.value)}>
+                  <option value="">— Elegir un socio —</option>
+                  {socios.map((s) => <option key={s.id} value={s.id}>{s.nombre} {s.apellido} — DNI {s.dni}</option>)}
+                </select>
+              </div>
+
+              {!selectedSocio ? (
+                <div className="card text-center py-12">
+                  <p className="text-gray-500 text-lg">Seleccioná un socio para ver sus rutinas asignadas</p>
+                </div>
+              ) : loading ? (
+                <div className="card flex items-center justify-center py-12">
+                  <div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : rutinas.length === 0 ? (
+                <div className="card text-center py-12">
+                  <p className="text-gray-500 text-lg">Este socio no tiene rutinas asignadas.</p>
+                  <p className="text-gray-600 mt-2 text-sm">Ve a la pestaña "Plantillas Base" para asignarle una.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {rutinas.map(r => renderRoutineCard(r, false))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* MODALES REUTILIZABLES */}
+
+      {/* Modal Create/Edit */}
+      {showModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="card w-full max-w-lg p-5 animate-fade-in max-h-[90vh] overflow-y-auto">
+            <h2 className="text-xl font-semibold text-gray-100 mb-4">
+              {editing ? 'Editar Rutina' : 'Nueva Plantilla'}
+            </h2>
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div>
+                <label className="label">Nombre</label>
+                <input className="input-field" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} required />
+              </div>
+              <div>
+                <label className="label">Descripción</label>
+                <textarea className="input-field" rows="2" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
+              </div>
+              {(!editing || editing.socio_id) && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="label">Fecha Inicio (Opcional)</label>
+                    <input type="date" className="input-field" value={form.fecha_inicio} onChange={(e) => setForm({ ...form, fecha_inicio: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="label">Fecha Fin (Opcional)</label>
+                    <input type="date" className="input-field" value={form.fecha_fin} onChange={(e) => setForm({ ...form, fecha_fin: e.target.value })} />
+                  </div>
+                </div>
+              )}
+              <div>
+                <label className="label">Contenido / Ejercicios</label>
+                <textarea className="input-field" rows="4" placeholder="Ej: Lunes - Press banca 3x10, Sentadillas 4x8..." value={form.contenido} onChange={(e) => setForm({ ...form, contenido: e.target.value })} />
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancelar</button>
+                <button type="submit" className="btn-primary">{editing ? 'Guardar' : 'Crear'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Viewing Modal */}
+      {viewing && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="card w-full max-w-2xl p-6 animate-fade-in max-h-[90vh] overflow-y-auto flex flex-col">
+            <div className="flex justify-between items-start mb-4">
+              <h2 className="text-2xl font-bold text-gray-100">{viewing.nombre}</h2>
+              {viewing.socio_id && estadoBadge(viewing.estado)}
+              {!viewing.socio_id && <span className="badge-info">Plantilla</span>}
+            </div>
+            {viewing.descripcion && <p className="text-gray-300 text-base mb-6">{viewing.descripcion}</p>}
+            
+            {viewing.socio_id && (viewing.fecha_inicio || viewing.fecha_fin) && (
+              <div className="flex gap-6 text-sm text-gray-400 mb-6 bg-surface-900/50 p-4 rounded-lg border border-gray-700/50">
+                {viewing.fecha_inicio && <span><strong className="text-gray-300">📅 Inicio:</strong> {viewing.fecha_inicio}</span>}
+                {viewing.fecha_fin && <span><strong className="text-gray-300">🏁 Fin:</strong> {viewing.fecha_fin}</span>}
+              </div>
+            )}
+
+            <div className="mb-6 flex-grow">
+              <h4 className="text-sm font-semibold text-gray-400 mb-2 uppercase tracking-wider">Contenido / Ejercicios</h4>
+              <div className="bg-surface-900 rounded-lg p-5 text-gray-200 whitespace-pre-wrap font-mono text-sm border border-gray-700">
+                {viewing.contenido || 'No hay contenido definido.'}
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center pt-4 border-t border-gray-700/50">
+              <button onClick={() => handleDelete(viewing.id, !viewing.socio_id)} className="text-red-400 hover:text-red-300 text-sm font-medium">
+                Eliminar {viewing.socio_id ? 'Rutina' : 'Plantilla'}
+              </button>
+              <div className="flex gap-3">
+                <button onClick={() => { setViewing(null); openEdit(viewing); }} className="btn-secondary">Editar</button>
+                <button onClick={() => setViewing(null)} className="btn-primary">Cerrar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Modal */}
+      {showAssignModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="card w-full max-w-lg p-6 animate-fade-in max-h-[90vh] flex flex-col">
+            <h2 className="text-xl font-bold text-gray-100 mb-2">Asignar Rutina</h2>
+            <p className="text-gray-400 text-sm mb-4">Seleccioná los socios a los que querés asignar la rutina <strong className="text-primary-400">"{showAssignModal.nombre}"</strong>.</p>
+            
+            <div className="bg-surface-900 border border-gray-700 rounded-lg p-3 overflow-y-auto flex-grow max-h-64 mb-4">
+              {socios.length === 0 ? (
+                <p className="text-center text-gray-500 py-4">No hay socios cargados en el sistema.</p>
+              ) : (
+                <div className="space-y-2">
+                  {socios.map(s => (
+                    <label key={s.id} className="flex items-center gap-3 p-2 hover:bg-surface-700 rounded cursor-pointer transition-colors">
+                      <input 
+                        type="checkbox" 
+                        className="w-4 h-4 rounded border-gray-600 text-primary-500 focus:ring-primary-500 bg-surface-800"
+                        checked={selectedSociosIds.includes(s.id)}
+                        onChange={() => toggleSocioSelection(s.id)}
+                      />
+                      <span className="text-gray-200 font-medium">{s.nombre} {s.apellido}</span>
+                      <span className="text-gray-500 text-xs ml-auto">DNI: {s.dni}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+            
+            <div className="flex justify-between items-center pt-2">
+              <span className="text-sm text-gray-400">{selectedSociosIds.length} socio(s) seleccionado(s)</span>
+              <div className="flex gap-3">
+                <button onClick={() => setShowAssignModal(null)} className="btn-secondary">Cancelar</button>
+                <button onClick={handleAssign} disabled={selectedSociosIds.length === 0} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
+                  Confirmar Asignación
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

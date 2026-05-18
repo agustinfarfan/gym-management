@@ -1,0 +1,130 @@
+from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from typing import Optional
+
+from app.models.socio import Socio
+from app.schemas.socio import SocioCreate, SocioUpdate
+
+
+def crear_socio(db: Session, socio_data: SocioCreate) -> Socio:
+    socio = Socio(**socio_data.model_dump())
+    db.add(socio)
+    db.commit()
+    db.refresh(socio)
+    return socio
+
+
+def obtener_socios(
+    db: Session,
+    estado: Optional[str] = None,
+    sucursal_id: Optional[int] = None,
+    search: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 100,
+) -> list[Socio]:
+    query = db.query(Socio)
+    if estado:
+        query = query.filter(Socio.estado == estado)
+    if sucursal_id:
+        query = query.filter(Socio.sucursal_id == sucursal_id)
+    if search:
+        query = query.filter(
+            or_(
+                Socio.nombre.ilike(f"%{search}%"),
+                Socio.apellido.ilike(f"%{search}%"),
+                Socio.dni.ilike(f"%{search}%"),
+                Socio.email.ilike(f"%{search}%"),
+            )
+        )
+    return query.order_by(Socio.id).offset(skip).limit(limit).all()
+
+
+def obtener_socio(db: Session, socio_id: int) -> Socio | None:
+    return db.query(Socio).filter(Socio.id == socio_id).first()
+
+
+def actualizar_socio(db: Session, socio_id: int, data: SocioUpdate) -> Socio | None:
+    socio = db.query(Socio).filter(Socio.id == socio_id).first()
+    if not socio:
+        return None
+    for key, value in data.model_dump(exclude_unset=True).items():
+        setattr(socio, key, value)
+    db.commit()
+    db.refresh(socio)
+    return socio
+
+
+def baja_socio(db: Session, socio_id: int) -> Socio | None:
+    socio = db.query(Socio).filter(Socio.id == socio_id).first()
+    if not socio:
+        return None
+    
+    # Guardar en el historial
+    from app.models.historial_socio import HistorialSocio
+    historial = HistorialSocio(
+        socio_id_original=socio.id,
+        nombre=socio.nombre,
+        apellido=socio.apellido,
+        email=socio.email,
+        dni=socio.dni,
+        fecha_alta_original=socio.fecha_alta,
+        motivo_baja="Baja solicitada por administrador"
+    )
+    db.add(historial)
+    
+    # Eliminar completamente (activará borrado en cascada para pagos y rutinas)
+    db.delete(socio)
+    db.commit()
+    return socio
+
+
+def obtener_estado_cuotas(db: Session) -> list[dict]:
+    from datetime import date, timedelta
+    from app.models.pago import Pago
+    
+    socios = db.query(Socio).filter(Socio.estado == "activo").all()
+    resultados = []
+    hoy = date.today()
+    limite_por_vencer = hoy + timedelta(days=7)
+
+    for s in socios:
+        ultimo_pago = db.query(Pago).filter(Pago.socio_id == s.id, Pago.estado == "confirmado").order_by(Pago.fecha_vencimiento.desc()).first()
+        
+        fecha_venc = None
+        
+        if ultimo_pago and ultimo_pago.fecha_vencimiento:
+            fecha_venc = ultimo_pago.fecha_vencimiento
+        elif s.fecha_inicio:
+            import calendar
+            m = s.fecha_inicio.month + 1
+            y = s.fecha_inicio.year
+            if m > 12:
+                m = 1
+                y += 1
+            max_day = calendar.monthrange(y, m)[1]
+            fecha_venc = date(y, m, min(s.fecha_inicio.day, max_day))
+        
+        estado_cuota = "vencido"
+        if fecha_venc:
+            if fecha_venc < hoy:
+                estado_cuota = "vencido"
+            elif hoy <= fecha_venc <= limite_por_vencer:
+                estado_cuota = "por_vencer"
+            else:
+                estado_cuota = "al_dia"
+        
+        resultados.append({
+            "id": s.id,
+            "nombre": s.nombre,
+            "apellido": s.apellido,
+            "email": s.email,
+            "telefono": s.telefono,
+            "dni": s.dni,
+            "fecha_nacimiento": s.fecha_nacimiento,
+            "sucursal_id": s.sucursal_id,
+            "estado_socio": s.estado,
+            "estado_cuota": estado_cuota,
+            "fecha_vencimiento_actual": fecha_venc
+        })
+        
+    return resultados

@@ -1,0 +1,66 @@
+import { NavLink } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+
+const navItems = [
+  { to: '/',             label: 'Dashboard',     icon: '📊' },
+  { to: '/socios',       label: 'Socios',        icon: '👥' },
+  { to: '/pagos',        label: 'Pagos',         icon: '💳' },
+  { to: '/rutinas',      label: 'Rutinas',       icon: '🏋️' },
+  { to: '/entrenadores', label: 'Entrenadores',  icon: '🧑‍🏫' },
+];
+
+export default function Sidebar() {
+  const { user, logout } = useAuth();
+
+  return (
+    <aside className="fixed left-0 top-0 h-screen w-64 bg-surface-800/80 backdrop-blur-md border-r border-gray-700/50 flex flex-col z-40">
+      {/* Logo */}
+      <div className="p-6 border-b border-gray-700/50">
+        <h1 className="text-xl font-bold bg-gradient-to-r from-primary-400 to-primary-300 bg-clip-text text-transparent">
+          💪 GymManager
+        </h1>
+        <p className="text-xs text-gray-500 mt-1">Sistema de Gestión</p>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
+        {navItems.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.to === '/'}
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
+                isActive
+                  ? 'bg-primary-600/20 text-primary-300 border border-primary-500/30'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-surface-700/50'
+              }`
+            }
+          >
+            <span className="text-lg">{item.icon}</span>
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
+
+      {/* User */}
+      <div className="p-4 border-t border-gray-700/50">
+        <div className="flex items-center gap-3 mb-3">
+          <div className="w-8 h-8 rounded-full bg-primary-600/30 flex items-center justify-center text-sm text-primary-300 font-semibold">
+            {user?.email?.[0]?.toUpperCase() || 'A'}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-gray-200 truncate">{user?.email}</p>
+            <p className="text-xs text-gray-500 capitalize">{user?.rol}</p>
+          </div>
+        </div>
+        <button
+          onClick={logout}
+          className="w-full text-left text-sm text-gray-400 hover:text-red-400 transition-colors px-2 py-1.5 rounded hover:bg-red-500/10"
+        >
+          ↩ Cerrar sesión
+        </button>
+      </div>
+    </aside>
+  );
+}
