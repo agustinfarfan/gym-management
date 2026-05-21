@@ -7,10 +7,11 @@ const estadoBadge = (estado) => {
   return <span className={map[estado] || 'badge-info'}>{estado}</span>;
 };
 
-const emptyForm = { nombre: '', apellido: '', email: '', telefono: '', dni: '', fecha_nacimiento: '', fecha_inicio: '', sucursal_id: '', estado: 'activo' };
+const emptyForm = { nombre: '', apellido: '', email: '', telefono: '', dni: '', fecha_nacimiento: '', fecha_inicio: '', sucursal_id: '', estado: 'activo', plan_id: '', monto_pago_inicial: '', metodo_pago: 'efectivo' };
 
 export default function Socios() {
   const [socios, setSocios] = useState([]);
+  const [planes, setPlanes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -27,7 +28,15 @@ export default function Socios() {
     setLoading(false);
   };
 
+  const fetchPlanes = async () => {
+    try {
+      const res = await api.get('/planes/');
+      setPlanes(res.data);
+    } catch { /* handle */ }
+  };
+
   useEffect(() => { fetchSocios(); }, [search]);
+  useEffect(() => { fetchPlanes(); }, []);
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
   const openEdit = (socio) => {
@@ -38,16 +47,43 @@ export default function Socios() {
       fecha_nacimiento: socio.fecha_nacimiento || '', 
       fecha_inicio: socio.fecha_inicio || '',
       sucursal_id: socio.sucursal_id || '',
-      estado: socio.estado || 'activo'
+      estado: socio.estado || 'activo',
+      plan_id: socio.plan_id || '',
+      monto_pago_inicial: '',
+      metodo_pago: 'efectivo',
     });
     setShowModal(true);
   };
+
+  const handlePlanChange = (planId) => {
+    const plan = planes.find(p => p.id === Number(planId));
+    setForm({
+      ...form,
+      plan_id: planId,
+      monto_pago_inicial: plan ? plan.precio : '',
+    });
+  };
+
+  const selectedPlan = planes.find(p => p.id === Number(form.plan_id));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const payload = { ...form, sucursal_id: form.sucursal_id ? Number(form.sucursal_id) : null };
     if (!payload.fecha_nacimiento) delete payload.fecha_nacimiento;
     if (!payload.fecha_inicio) delete payload.fecha_inicio;
+    
+    if (editing) {
+      // En edición no enviamos campos de pago
+      delete payload.monto_pago_inicial;
+      delete payload.metodo_pago;
+      payload.plan_id = payload.plan_id ? Number(payload.plan_id) : null;
+    } else {
+      // En creación
+      payload.plan_id = payload.plan_id ? Number(payload.plan_id) : null;
+      payload.monto_pago_inicial = payload.monto_pago_inicial ? Number(payload.monto_pago_inicial) : null;
+      if (!payload.monto_pago_inicial && payload.monto_pago_inicial !== 0) delete payload.monto_pago_inicial;
+    }
+
     try {
       if (editing) {
         await api.put(`/socios/${editing.id}`, payload);
@@ -59,10 +95,21 @@ export default function Socios() {
     } catch { /* handle */ }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('¿Dar de baja a este socio?')) return;
-    await api.delete(`/socios/${id}`);
-    fetchSocios();
+  // Estado para el modal de confirmación de baja
+  const [confirmBaja, setConfirmBaja] = useState(null); // socio object or null
+  const [deletingId, setDeletingId] = useState(null); // para spinner en botón
+
+  const handleDelete = async () => {
+    if (!confirmBaja) return;
+    setDeletingId(confirmBaja.id);
+    try {
+      await api.delete(`/socios/${confirmBaja.id}`);
+      setConfirmBaja(null);
+      fetchSocios();
+    } catch (err) {
+      alert('Error al dar de baja al socio. Intente nuevamente.');
+    }
+    setDeletingId(null);
   };
 
   const [profileSocio, setProfileSocio] = useState(null);
@@ -91,6 +138,14 @@ export default function Socios() {
       setAllPagosLoaded(true);
     } catch { /* handle */ }
     setLoadingPagos(false);
+  };
+
+  // Helper para mostrar montos parciales
+  const getPagoInfo = (monto, plan) => {
+    if (!plan) return null;
+    const diff = plan.precio - Number(monto);
+    if (diff > 0) return { faltante: diff, completo: false };
+    return { faltante: 0, completo: true };
   };
 
   const columns = [
@@ -129,7 +184,7 @@ export default function Socios() {
           <>
             <button onClick={() => openProfile(row)} className="text-blue-400 hover:text-blue-300 text-sm font-medium">Ver Historial</button>
             <button onClick={() => openEdit(row)} className="text-primary-400 hover:text-primary-300 text-sm font-medium">Editar</button>
-            <button onClick={() => handleDelete(row.id)} className="text-red-400 hover:text-red-300 text-sm font-medium">Baja</button>
+            <button onClick={() => setConfirmBaja(row)} className="text-red-400 hover:text-red-300 text-sm font-medium">Baja</button>
           </>
         )}
       />
@@ -160,10 +215,16 @@ export default function Socios() {
                       <div>
                         <p className="text-gray-200 font-medium">${p.monto}</p>
                         <p className="text-sm text-gray-400">{new Date(p.fecha_pago.includes('T') ? p.fecha_pago : p.fecha_pago + 'T00:00:00').toLocaleDateString()}</p>
+                        {p.observaciones && <p className="text-xs text-amber-400 mt-1">{p.observaciones}</p>}
                       </div>
                       <div>
-                        <span className={`px-2 py-1 text-xs rounded-full ${p.estado === 'confirmado' ? 'bg-green-500/20 text-green-400' : p.estado === 'rechazado' ? 'bg-red-500/20 text-red-400' : 'bg-yellow-500/20 text-yellow-400'}`}>
-                          {p.estado}
+                        <span className={`px-2 py-1 text-xs rounded-full ${
+                          p.estado === 'confirmado' ? 'bg-green-500/20 text-green-400' : 
+                          p.estado === 'rechazado' ? 'bg-red-500/20 text-red-400' : 
+                          p.estado === 'parcial' ? 'bg-orange-500/20 text-orange-400' : 
+                          'bg-yellow-500/20 text-yellow-400'
+                        }`}>
+                          {p.estado === 'parcial' ? 'Pago Parcial' : p.estado}
                         </span>
                       </div>
                     </div>
@@ -188,7 +249,7 @@ export default function Socios() {
         </div>
       )}
 
-      {/* Edit Modal */}
+      {/* Edit/Create Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
           <div className="card w-full max-w-lg p-5 animate-fade-in max-h-[90vh] overflow-y-auto">
@@ -213,7 +274,7 @@ export default function Socios() {
                 </div>
                 <div>
                   <label className="label">Teléfono</label>
-                  <input className="input-field" value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
+                  <input className="input-field" value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} required />
                 </div>
               </div>
               <div>
@@ -223,13 +284,86 @@ export default function Socios() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="label">Fecha de Nacimiento</label>
-                  <input type="date" className="input-field" value={form.fecha_nacimiento} onChange={(e) => setForm({ ...form, fecha_nacimiento: e.target.value })} />
+                  <input type="date" className="input-field" value={form.fecha_nacimiento} onChange={(e) => setForm({ ...form, fecha_nacimiento: e.target.value })} required />
                 </div>
                 <div>
                   <label className="label">Fecha Inicio (Cuota)</label>
-                  <input type="date" className="input-field" value={form.fecha_inicio} onChange={(e) => setForm({ ...form, fecha_inicio: e.target.value })} />
+                  <input type="date" className="input-field" value={form.fecha_inicio} onChange={(e) => setForm({ ...form, fecha_inicio: e.target.value })} required />
                 </div>
               </div>
+
+              {/* Plan de Cuota */}
+              <div className="border-t border-gray-700/50 pt-3 mt-1">
+                <label className="label">Plan de Cuota</label>
+                <select className="input-field" value={form.plan_id} onChange={(e) => handlePlanChange(e.target.value)} required>
+                  <option value="">Seleccionar plan...</option>
+                  {planes.map((p) => <option key={p.id} value={p.id}>{p.nombre} — {p.meses} mes(es) — ${Number(p.precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</option>)}
+                </select>
+              </div>
+
+              {/* Pago Inicial — solo en creación y con plan seleccionado */}
+              {!editing && form.plan_id && selectedPlan && (
+                <div className="bg-surface-800/50 border border-gray-700/50 rounded-lg p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-gray-200">💳 Pago Inicial</h3>
+                    <span className="text-xs text-gray-400">Precio del plan: <span className="text-primary-400 font-semibold">${Number(selectedPlan.precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span></span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="label">Monto a Pagar ($)</label>
+                      <input
+                        type="number" step="0.01" min="0"
+                        className="input-field" 
+                        value={form.monto_pago_inicial}
+                        onChange={(e) => setForm({ ...form, monto_pago_inicial: e.target.value })}
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div>
+                      <label className="label">Método de Pago</label>
+                      <select className="input-field" value={form.metodo_pago} onChange={(e) => setForm({ ...form, metodo_pago: e.target.value })}>
+                        <option value="efectivo">Efectivo</option>
+                        <option value="transferencia">Transferencia</option>
+                        <option value="tarjeta">Tarjeta</option>
+                      </select>
+                    </div>
+                  </div>
+                  
+                  {/* Indicador de estado del pago */}
+                  {(() => {
+                    const monto = Number(form.monto_pago_inicial) || 0;
+                    const precio = selectedPlan.precio;
+                    if (monto <= 0) {
+                      return (
+                        <div className="flex items-center gap-2 text-sm bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                          <span className="text-red-400">⚠️ Sin pago: el socio quedará en deuda por ${Number(precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      );
+                    } else if (monto < precio) {
+                      const faltante = precio - monto;
+                      const pctPaid = Math.round(monto / precio * 100);
+                      return (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2 text-sm bg-orange-500/10 border border-orange-500/20 rounded-lg px-3 py-2">
+                            <span className="text-orange-400">⚠️ Pago parcial — Faltante: ${Number(faltante).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
+                          </div>
+                          <div className="w-full bg-surface-700 rounded-full h-2">
+                            <div className="bg-gradient-to-r from-orange-500 to-amber-400 h-2 rounded-full transition-all duration-500" style={{ width: `${pctPaid}%` }}></div>
+                          </div>
+                          <p className="text-xs text-gray-500 text-right">{pctPaid}% abonado</p>
+                        </div>
+                      );
+                    } else {
+                      return (
+                        <div className="flex items-center gap-2 text-sm bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
+                          <span className="text-emerald-400">✅ Cuota completa — El socio quedará al día</span>
+                        </div>
+                      );
+                    }
+                  })()}
+                </div>
+              )}
+
               <div>
                 <label className="label">Estado</label>
                 <select className="input-field" value={form.estado} onChange={(e) => setForm({ ...form, estado: e.target.value })}>
@@ -243,6 +377,73 @@ export default function Socios() {
                 <button type="submit" className="btn-primary">{editing ? 'Guardar' : 'Crear'}</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Confirmación de Baja */}
+      {confirmBaja && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[110] p-4">
+          <div className="card w-full max-w-md p-6 animate-fade-in border border-red-500/30">
+            {/* Header */}
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center flex-shrink-0">
+                <span className="text-2xl">⚠️</span>
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-gray-100">Confirmar Baja de Socio</h2>
+                <p className="text-sm text-gray-400">Esta acción no se puede deshacer</p>
+              </div>
+            </div>
+
+            {/* Socio Info */}
+            <div className="bg-surface-800/80 border border-gray-700/50 rounded-lg p-4 mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center">
+                  <span className="text-lg font-bold text-red-400">
+                    {confirmBaja.nombre?.charAt(0)}{confirmBaja.apellido?.charAt(0)}
+                  </span>
+                </div>
+                <div>
+                  <p className="font-semibold text-gray-100">{confirmBaja.nombre} {confirmBaja.apellido}</p>
+                  <p className="text-sm text-gray-400">DNI: {confirmBaja.dni} · {confirmBaja.email}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Warning */}
+            <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 mb-5">
+              <p className="text-sm text-red-300 leading-relaxed">
+                Al confirmar, se eliminará <span className="font-bold">permanentemente</span> al socio junto con <span className="font-bold">todos sus registros</span>: pagos, rutinas y cualquier dato asociado.
+              </p>
+            </div>
+
+            {/* Actions */}
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmBaja(null)}
+                className="btn-secondary"
+                disabled={!!deletingId}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={!!deletingId}
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-500 text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              >
+                {deletingId ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Eliminando...
+                  </>
+                ) : (
+                  'Confirmar Baja'
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

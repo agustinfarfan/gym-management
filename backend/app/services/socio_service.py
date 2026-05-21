@@ -1,14 +1,78 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_, func as sql_func
 from typing import Optional
+from datetime import date, timedelta
+from decimal import Decimal
 
 from app.models.socio import Socio
+from app.models.pago import Pago
+from app.models.plan import Plan
 from app.schemas.socio import SocioCreate, SocioUpdate
 
 
 def crear_socio(db: Session, socio_data: SocioCreate) -> Socio:
-    socio = Socio(**socio_data.model_dump())
+    """
+    Crea un socio nuevo. Si se indica plan_id:
+      - Calcula fecha_vencimiento según los meses del plan.
+      - Si monto_pago_inicial > 0, registra un pago confirmado.
+      - Si monto_pago_inicial == 0 o None, queda en deuda (sin pago).
+      - Si monto_pago_inicial < plan.precio, pago parcial → estado pago 'parcial'.
+    """
+    # Extraer campos extra que no pertenecen al modelo Socio
+    monto_pago_inicial = socio_data.monto_pago_inicial
+    metodo_pago = socio_data.metodo_pago or "efectivo"
+
+    # Crear dict solo con campos del modelo Socio
+    socio_dict = socio_data.model_dump(exclude={"monto_pago_inicial", "metodo_pago"})
+    socio = Socio(**socio_dict)
     db.add(socio)
+    db.flush()  # Obtener socio.id sin hacer commit
+
+    plan = None
+    if socio.plan_id:
+        plan = db.query(Plan).filter(Plan.id == socio.plan_id).first()
+
+    if plan:
+        # Calcular fecha de vencimiento
+        import calendar
+        base = socio.fecha_inicio or date.today()
+        m = base.month + plan.meses
+        y = base.year
+        while m > 12:
+            m -= 12
+            y += 1
+        max_day = calendar.monthrange(y, m)[1]
+        fecha_venc = date(y, m, min(base.day, max_day))
+
+        if monto_pago_inicial and monto_pago_inicial > 0:
+            # Registrar pago
+            estado_pago = "confirmado" if monto_pago_inicial >= plan.precio else "parcial"
+            observaciones = None
+            if monto_pago_inicial < plan.precio:
+                faltante = round(plan.precio - monto_pago_inicial, 2)
+                observaciones = f"Pago parcial al registrarse. Faltante: ${faltante}"
+            
+            pago = Pago(
+                socio_id=socio.id,
+                monto=Decimal(str(monto_pago_inicial)),
+                fecha_vencimiento=fecha_venc,
+                estado=estado_pago,
+                metodo_pago=metodo_pago,
+                observaciones=observaciones,
+            )
+            db.add(pago)
+        else:
+            # Sin pago → registrar pago en $0 con estado 'parcial' para tracking
+            pago = Pago(
+                socio_id=socio.id,
+                monto=Decimal("0"),
+                fecha_vencimiento=fecha_venc,
+                estado="parcial",
+                metodo_pago=metodo_pago,
+                observaciones=f"Sin pago al registrarse. Deuda total: ${plan.precio}",
+            )
+            db.add(pago)
+
     db.commit()
     db.refresh(socio)
     return socio
@@ -79,16 +143,26 @@ def baja_socio(db: Session, socio_id: int) -> Socio | None:
 
 
 def obtener_estado_cuotas(db: Session) -> list[dict]:
-    from datetime import date, timedelta
-    from app.models.pago import Pago
-    
+    """
+    Retorna estado de cuotas con información de plan, monto pagado, faltante
+    y porcentaje para la barra de progreso.
+    """
     socios = db.query(Socio).filter(Socio.estado == "activo").all()
     resultados = []
     hoy = date.today()
     limite_por_vencer = hoy + timedelta(days=7)
 
     for s in socios:
-        ultimo_pago = db.query(Pago).filter(Pago.socio_id == s.id, Pago.estado == "confirmado").order_by(Pago.fecha_vencimiento.desc()).first()
+        # Obtener el último pago con vencimiento (confirmado o parcial)
+        ultimo_pago = (
+            db.query(Pago)
+            .filter(
+                Pago.socio_id == s.id,
+                Pago.estado.in_(["confirmado", "parcial"])
+            )
+            .order_by(Pago.fecha_vencimiento.desc())
+            .first()
+        )
         
         fecha_venc = None
         
@@ -104,9 +178,40 @@ def obtener_estado_cuotas(db: Session) -> list[dict]:
             max_day = calendar.monthrange(y, m)[1]
             fecha_venc = date(y, m, min(s.fecha_inicio.day, max_day))
         
+        # Determinar plan info
+        plan_nombre = None
+        plan_precio = 0.0
+        plan_meses = None
+        if s.plan_id and s.plan:
+            plan_nombre = s.plan.nombre
+            plan_precio = float(s.plan.precio)
+            plan_meses = s.plan.meses
+        
+        # Calcular monto pagado para la cuota actual (periodo vigente)
+        # Sumamos todos los pagos confirmados + parciales del último periodo de vencimiento
+        monto_pagado = 0.0
+        if ultimo_pago and ultimo_pago.fecha_vencimiento:
+            pagos_periodo = (
+                db.query(sql_func.sum(Pago.monto))
+                .filter(
+                    Pago.socio_id == s.id,
+                    Pago.fecha_vencimiento == ultimo_pago.fecha_vencimiento,
+                    Pago.estado.in_(["confirmado", "parcial"])
+                )
+                .scalar()
+            )
+            monto_pagado = float(pagos_periodo) if pagos_periodo else 0.0
+        
+        monto_faltante = max(0, plan_precio - monto_pagado)
+        porcentaje = min(100, (monto_pagado / plan_precio * 100)) if plan_precio > 0 else (100 if ultimo_pago and ultimo_pago.estado == "confirmado" else 0)
+
+        # Determinar estado de cuota
         estado_cuota = "vencido"
         if fecha_venc:
-            if fecha_venc < hoy:
+            if monto_faltante > 0 and plan_precio > 0:
+                # Tiene deuda pendiente → en deuda
+                estado_cuota = "vencido" if fecha_venc < hoy else "por_vencer"
+            elif fecha_venc < hoy:
                 estado_cuota = "vencido"
             elif hoy <= fecha_venc <= limite_por_vencer:
                 estado_cuota = "por_vencer"
@@ -124,7 +229,13 @@ def obtener_estado_cuotas(db: Session) -> list[dict]:
             "sucursal_id": s.sucursal_id,
             "estado_socio": s.estado,
             "estado_cuota": estado_cuota,
-            "fecha_vencimiento_actual": fecha_venc
+            "fecha_vencimiento_actual": fecha_venc,
+            "plan_nombre": plan_nombre,
+            "plan_precio": plan_precio,
+            "plan_meses": plan_meses,
+            "monto_pagado": round(monto_pagado, 2),
+            "monto_faltante": round(monto_faltante, 2),
+            "porcentaje_pagado": round(porcentaje, 1),
         })
         
     return resultados

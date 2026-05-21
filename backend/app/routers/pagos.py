@@ -35,6 +35,18 @@ async def listar_pagos(
     )
 
 
+@router.get("/cuotas-pendientes")
+async def cuotas_pendientes(
+    db: Session = Depends(get_db),
+    _current_user=Depends(get_current_user),
+):
+    """
+    Retorna cuotas pendientes auto-generadas para socios con deuda o pago parcial.
+    Cada entrada contiene info del socio, plan, monto faltante y estado.
+    """
+    return pago_service.obtener_cuotas_pendientes(db)
+
+
 @router.get("/{pago_id}", response_model=PagoResponse)
 async def detalle_pago(
     pago_id: int,

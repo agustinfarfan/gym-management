@@ -17,10 +17,12 @@ class Socio(Base):
     fecha_inicio = Column(Date, nullable=True)  # Added for billing start date
     fecha_alta = Column(DateTime, server_default=func.now())
     estado = Column(String(20), default="activo")  # activo | inactivo | suspendido
+    plan_id = Column(Integer, ForeignKey("planes.id"), nullable=True)
     sucursal_id = Column(Integer, ForeignKey("sucursales.id"), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     # Relationships
+    plan = relationship("Plan", lazy="select")
     pagos = relationship("Pago", back_populates="socio", lazy="select", cascade="all, delete-orphan")
     rutinas = relationship("Rutina", back_populates="socio", lazy="select", cascade="all, delete-orphan")

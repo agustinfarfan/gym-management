@@ -32,7 +32,7 @@ def init_db():
             default_admin = Administrador(
                 nombre="Admin",
                 apellido="Principal",
-                email="admin@gymmanager.com",
+                email="admin@gimnasio.com",
                 password_hash=get_password_hash("admin123"),
                 rol="admin",
                 activo=True

@@ -58,6 +58,12 @@ export default function Dashboard() {
     { label: 'Entrenadores Activos',     value: stats.entrenadores, icon: '🧑‍🏫', color: 'from-amber-600 to-amber-400' },
   ];
 
+  const getProgressColor = (pct) => {
+    if (pct >= 100) return 'from-emerald-500 to-emerald-400';
+    if (pct >= 50) return 'from-amber-500 to-yellow-400';
+    return 'from-red-500 to-orange-400';
+  };
+
   return (
     <div className="animate-fade-in">
       <div className="mb-8">
@@ -94,27 +100,53 @@ export default function Dashboard() {
                   <th className="p-4 text-sm font-semibold text-gray-300">Socio</th>
                   <th className="p-4 text-sm font-semibold text-gray-300">Vencimiento</th>
                   <th className="p-4 text-sm font-semibold text-gray-300">Estado</th>
+                  <th className="p-4 text-sm font-semibold text-gray-300 min-w-[220px]">Progreso de Pago</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-700/50">
                 {loadingCuotas ? (
-                  <tr><td colSpan="3" className="p-8 text-center"><div className="w-6 h-6 mx-auto border-2 border-primary-500 border-t-transparent rounded-full animate-spin" /></td></tr>
+                  <tr><td colSpan="4" className="p-8 text-center"><div className="w-6 h-6 mx-auto border-2 border-primary-500 border-t-transparent rounded-full animate-spin" /></td></tr>
                 ) : cuotas.length === 0 ? (
-                  <tr><td colSpan="3" className="p-8 text-center text-gray-500">No hay socios registrados para el seguimiento</td></tr>
+                  <tr><td colSpan="4" className="p-8 text-center text-gray-500">No hay socios registrados para el seguimiento</td></tr>
                 ) : (
-                  cuotas.map((c) => (
-                    <tr key={c.id} className="hover:bg-surface-700/30 transition-colors">
-                      <td className="p-4 font-medium text-gray-200">{c.nombre} {c.apellido}</td>
-                      <td className="p-4 text-gray-400">
-                        {c.fecha_vencimiento_actual ? new Date(c.fecha_vencimiento_actual).toLocaleDateString('es-AR') : '-'}
-                      </td>
-                      <td className="p-4">
-                        {c.estado_cuota === 'al_dia' && <span className="badge-success">Al Día</span>}
-                        {c.estado_cuota === 'por_vencer' && <span className="badge-warning">Por Vencer</span>}
-                        {c.estado_cuota === 'vencido' && <span className="badge-danger">En Deuda</span>}
-                      </td>
-                    </tr>
-                  ))
+                  cuotas.map((c) => {
+                    const pct = c.porcentaje_pagado || 0;
+                    return (
+                      <tr key={c.id} className="hover:bg-surface-700/30 transition-colors">
+                        <td className="p-4 font-medium text-gray-200">{c.nombre} {c.apellido}</td>
+                        <td className="p-4 text-gray-400">
+                          {c.fecha_vencimiento_actual ? new Date(c.fecha_vencimiento_actual.includes('T') ? c.fecha_vencimiento_actual : c.fecha_vencimiento_actual + 'T00:00:00').toLocaleDateString('es-AR') : '-'}
+                        </td>
+                        <td className="p-4">
+                          {c.estado_cuota === 'al_dia' && <span className="badge-success">Al Día</span>}
+                          {c.estado_cuota === 'por_vencer' && <span className="badge-warning">Por Vencer</span>}
+                          {c.estado_cuota === 'vencido' && <span className="badge-danger">En Deuda</span>}
+                        </td>
+                        <td className="p-4">
+                          {c.plan_precio > 0 ? (
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 bg-surface-700 rounded-full h-2.5 overflow-hidden">
+                                  <div
+                                    className={`bg-gradient-to-r ${getProgressColor(pct)} h-2.5 rounded-full transition-all duration-700 ease-out`}
+                                    style={{ width: `${Math.min(pct, 100)}%` }}
+                                  />
+                                </div>
+                                <span className={`text-xs font-bold min-w-[38px] text-right ${pct >= 100 ? 'text-emerald-400' : pct >= 50 ? 'text-amber-400' : 'text-red-400'}`}>
+                                  {pct}%
+                                </span>
+                              </div>
+                              {c.monto_faltante > 0 && (
+                                <p className="text-xs text-red-400">Falta: ${Number(c.monto_faltante).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</p>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-gray-600 text-xs italic">Sin plan</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
