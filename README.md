@@ -61,6 +61,29 @@ npm run dev
 
 El frontend corre en `http://localhost:5173` y el backend en `http://localhost:8000`.
 
+## 🧪 Pruebas Unitarias (Testing)
+
+### Backend (FastAPI + pytest)
+Las pruebas del backend se ejecutan sobre una base de datos SQLite en memoria para garantizar aislamiento y velocidad.
+
+1. Navega a la carpeta `backend` y activa el entorno virtual.
+2. Ejecuta las pruebas con pytest:
+   ```bash
+   cd backend
+   venv\Scripts\activate
+   python -m pytest -v
+   ```
+
+### Frontend (React + Vitest)
+Las pruebas del frontend utilizan Vitest y React Testing Library sobre un entorno simulado de navegador (`jsdom`).
+
+1. Navega a la carpeta `frontend`.
+2. Ejecuta las pruebas:
+   ```bash
+   cd frontend
+   npm run test
+   ```
+
 ## 🔌 Endpoints de la API
 
 | Método | Ruta | Descripción |

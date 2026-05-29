@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict
 from typing import Optional
 from datetime import date, datetime
 
@@ -43,8 +43,7 @@ class SocioResponse(SocioBase):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class SocioEstadoCuotasResponse(BaseModel):
     """Schema para reporte de estado de cuotas con info de pago parcial"""
@@ -66,5 +65,4 @@ class SocioEstadoCuotasResponse(BaseModel):
     monto_faltante: Optional[float] = 0
     porcentaje_pagado: Optional[float] = 0
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

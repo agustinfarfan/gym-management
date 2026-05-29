@@ -1,0 +1,181 @@
+from datetime import date, timedelta
+from app.models.plan import Plan
+from app.models.socio import Socio
+from app.models.pago import Pago
+from app.models.historial_socio import HistorialSocio
+from app.schemas.socio import SocioCreate, SocioUpdate
+from app.services.socio_service import (
+    crear_socio,
+    obtener_socios,
+    actualizar_socio,
+    baja_socio,
+    obtener_estado_cuotas,
+)
+
+
+def test_crear_socio_pago_completo(db_session):
+    # Setup: plan
+    plan = Plan(nombre="Mensual", meses=1, precio=1000.0, estado="activo")
+    db_session.add(plan)
+    db_session.commit()
+
+    # Data
+    socio_data = SocioCreate(
+        nombre="Juan",
+        apellido="Perez",
+        email="juan@perez.com",
+        dni="12345678",
+        fecha_inicio=date.today(),
+        plan_id=plan.id,
+        monto_pago_inicial=1000.0,
+        metodo_pago="efectivo",
+    )
+
+    # Execution
+    socio = crear_socio(db_session, socio_data)
+
+    # Verification
+    assert socio.id is not None
+    assert socio.nombre == "Juan"
+    assert socio.plan_id == plan.id
+
+    # Check Pago was created
+    pagos = db_session.query(Pago).filter(Pago.socio_id == socio.id).all()
+    assert len(pagos) == 1
+    assert pagos[0].monto == 1000.0
+    assert pagos[0].estado == "confirmado"
+    assert pagos[0].fecha_vencimiento > date.today()
+
+
+def test_crear_socio_pago_parcial(db_session):
+    plan = Plan(nombre="Mensual", meses=1, precio=1000.0, estado="activo")
+    db_session.add(plan)
+    db_session.commit()
+
+    socio_data = SocioCreate(
+        nombre="Juan",
+        apellido="Perez",
+        email="juan@perez.com",
+        dni="12345678",
+        fecha_inicio=date.today(),
+        plan_id=plan.id,
+        monto_pago_inicial=400.0,
+        metodo_pago="tarjeta",
+    )
+
+    socio = crear_socio(db_session, socio_data)
+    pagos = db_session.query(Pago).filter(Pago.socio_id == socio.id).all()
+    assert len(pagos) == 1
+    assert pagos[0].monto == 400.0
+    assert pagos[0].estado == "parcial"
+    assert "Faltante: $600" in pagos[0].observaciones
+
+
+def test_crear_socio_sin_pago(db_session):
+    plan = Plan(nombre="Mensual", meses=1, precio=1000.0, estado="activo")
+    db_session.add(plan)
+    db_session.commit()
+
+    socio_data = SocioCreate(
+        nombre="Juan",
+        apellido="Perez",
+        email="juan@perez.com",
+        dni="12345678",
+        fecha_inicio=date.today(),
+        plan_id=plan.id,
+        monto_pago_inicial=0.0,
+    )
+
+    socio = crear_socio(db_session, socio_data)
+    pagos = db_session.query(Pago).filter(Pago.socio_id == socio.id).all()
+    assert len(pagos) == 1
+    assert pagos[0].monto == 0.0
+    assert pagos[0].estado == "parcial"
+    assert "Deuda total: $1000" in pagos[0].observaciones
+
+
+def test_obtener_socios_y_filtros(db_session):
+    s1 = Socio(nombre="Alicia", apellido="Smith", email="alice@smith.com", dni="1111", estado="activo")
+    s2 = Socio(nombre="Bob", apellido="Jones", email="bob@jones.com", dni="2222", estado="inactivo")
+    db_session.add_all([s1, s2])
+    db_session.commit()
+
+    # Test all
+    todos = obtener_socios(db_session)
+    assert len(todos) == 2
+
+    # Test search
+    filtrados_search = obtener_socios(db_session, search="smith")
+    assert len(filtrados_search) == 1
+    assert filtrados_search[0].nombre == "Alicia"
+
+    # Test state
+    filtrados_estado = obtener_socios(db_session, estado="inactivo")
+    assert len(filtrados_estado) == 1
+    assert filtrados_estado[0].nombre == "Bob"
+
+
+def test_actualizar_socio(db_session):
+    socio = Socio(nombre="Pedro", apellido="Pica", email="pedro@pica.com", dni="9999", estado="activo")
+    db_session.add(socio)
+    db_session.commit()
+
+    update_data = SocioUpdate(nombre="Pedro Pablo", telefono="12345")
+    updated = actualizar_socio(db_session, socio.id, update_data)
+    assert updated is not None
+    assert updated.nombre == "Pedro Pablo"
+    assert updated.telefono == "12345"
+
+
+def test_baja_socio(db_session):
+    socio = Socio(nombre="Pedro", apellido="Pica", email="pedro@pica.com", dni="9999", estado="activo")
+    db_session.add(socio)
+    db_session.commit()
+
+    # Delete
+    deleted = baja_socio(db_session, socio.id)
+    assert deleted is not None
+
+    # Check database: socio deleted
+    assert db_session.query(Socio).filter(Socio.id == socio.id).first() is None
+
+    # Check HistorialSocio created
+    historial = db_session.query(HistorialSocio).filter(HistorialSocio.socio_id_original == socio.id).first()
+    assert historial is not None
+    assert historial.nombre == "Pedro"
+    assert historial.apellido == "Pica"
+
+
+def test_obtener_estado_cuotas_vencido_y_al_dia(db_session):
+    # Setup plan
+    plan = Plan(nombre="Mensual", meses=1, precio=1000.0, estado="activo")
+    db_session.add(plan)
+    db_session.flush()
+
+    # Socio 1: Al día (paid fully, expiration in the future)
+    s1 = Socio(nombre="Juan", apellido="AlDia", email="aldia@test.com", dni="123", plan_id=plan.id, estado="activo")
+    # Socio 2: Vencido (paid fully but expired)
+    s2 = Socio(nombre="Pedro", apellido="Vencido", email="vencido@test.com", dni="456", plan_id=plan.id, estado="activo")
+    # Socio 3: Por vencer (expiration is 3 days from now)
+    s3 = Socio(nombre="Maria", apellido="PorVencer", email="porvencer@test.com", dni="789", plan_id=plan.id, estado="activo")
+
+    db_session.add_all([s1, s2, s3])
+    db_session.flush()
+
+    hoy = date.today()
+
+    p1 = Pago(socio_id=s1.id, monto=1000.0, fecha_vencimiento=hoy + timedelta(days=15), estado="confirmado")
+    p2 = Pago(socio_id=s2.id, monto=1000.0, fecha_vencimiento=hoy - timedelta(days=2), estado="confirmado")
+    p3 = Pago(socio_id=s3.id, monto=1000.0, fecha_vencimiento=hoy + timedelta(days=3), estado="confirmado")
+
+    db_session.add_all([p1, p2, p3])
+    db_session.commit()
+
+    # Run logic
+    estados = obtener_estado_cuotas(db_session)
+    assert len(estados) == 3
+
+    estados_dict = {est["id"]: est["estado_cuota"] for est in estados}
+    assert estados_dict[s1.id] == "al_dia"
+    assert estados_dict[s2.id] == "vencido"
+    assert estados_dict[s3.id] == "por_vencer"
