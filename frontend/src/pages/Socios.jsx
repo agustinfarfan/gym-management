@@ -16,6 +16,7 @@ export default function Socios() {
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
 
   const fetchSocios = async () => {
@@ -38,7 +39,7 @@ export default function Socios() {
   useEffect(() => { fetchSocios(); }, [search]);
   useEffect(() => { fetchPlanes(); }, []);
 
-  const openCreate = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
+  const openCreate = () => { setEditing(null); setForm(emptyForm); setError(null); setShowModal(true); };
   const openEdit = (socio) => {
     setEditing(socio);
     setForm({
@@ -52,6 +53,7 @@ export default function Socios() {
       monto_pago_inicial: '',
       metodo_pago: 'efectivo',
     });
+    setError(null);
     setShowModal(true);
   };
 
@@ -68,7 +70,65 @@ export default function Socios() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const payload = { ...form, sucursal_id: form.sucursal_id ? Number(form.sucursal_id) : null };
+    setError(null);
+
+    // Limpieza de espacios
+    const nombreVal = form.nombre.trim();
+    const apellidoVal = form.apellido.trim();
+    const dniVal = form.dni.trim();
+    const telefonoVal = form.telefono.trim();
+    const emailVal = form.email.trim();
+
+    // Validar nombre
+    if (nombreVal.length < 2 || nombreVal.length > 100) {
+      setError("El nombre debe tener entre 2 y 100 caracteres.");
+      return;
+    }
+    if (!/^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s'-]+$/.test(nombreVal)) {
+      setError("El nombre solo puede contener letras, espacios, guiones o apóstrofes.");
+      return;
+    }
+
+    // Validar apellido
+    if (apellidoVal.length < 2 || apellidoVal.length > 100) {
+      setError("El apellido debe tener entre 2 y 100 caracteres.");
+      return;
+    }
+    if (!/^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s'-]+$/.test(apellidoVal)) {
+      setError("El apellido solo puede contener letras, espacios, guiones o apóstrofes.");
+      return;
+    }
+
+    // Validar DNI (solo si es nuevo socio, en edición está deshabilitado)
+    if (!editing) {
+      if (!/^\d{6,12}$/.test(dniVal)) {
+        setError("El DNI debe contener entre 6 y 12 dígitos (solo números, sin puntos ni letras).");
+        return;
+      }
+    }
+
+    // Validar teléfono
+    if (!/^[+\s()0-9-]{6,25}$/.test(telefonoVal)) {
+      setError("El teléfono debe tener entre 6 y 25 caracteres (solo números, espacios, guiones, paréntesis o '+').");
+      return;
+    }
+
+    // Validar email
+    if (emailVal.length > 150) {
+      setError("El correo electrónico no puede superar los 150 caracteres.");
+      return;
+    }
+
+    const payload = {
+      ...form,
+      nombre: nombreVal,
+      apellido: apellidoVal,
+      dni: dniVal,
+      telefono: telefonoVal,
+      email: emailVal,
+      sucursal_id: form.sucursal_id ? Number(form.sucursal_id) : null
+    };
+
     if (!payload.fecha_nacimiento) delete payload.fecha_nacimiento;
     if (!payload.fecha_inicio) delete payload.fecha_inicio;
     
@@ -92,7 +152,17 @@ export default function Socios() {
       }
       setShowModal(false);
       fetchSocios();
-    } catch { /* handle */ }
+    } catch (err) {
+      const backendError = err.response?.data?.detail;
+      if (Array.isArray(backendError)) {
+        // Errores de validación de Pydantic
+        setError(backendError.map(e => `${e.loc[e.loc.length - 1]}: ${e.msg}`).join(" | "));
+      } else if (typeof backendError === 'string') {
+        setError(backendError);
+      } else {
+        setError("Ocurrió un error al registrar el socio. Intente de nuevo.");
+      }
+    }
   };
 
   // Estado para el modal de confirmación de baja
@@ -256,6 +326,12 @@ export default function Socios() {
             <h2 className="text-xl font-semibold text-gray-100 mb-4">
               {editing ? 'Editar Socio' : 'Nuevo Socio'}
             </h2>
+            {error && (
+              <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg p-3 mb-4 animate-fade-in flex items-start gap-2">
+                <span className="mt-0.5">⚠️</span>
+                <span>{error}</span>
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-4">
                 <div>

@@ -15,7 +15,10 @@ async def crear_socio(
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
-    return socio_service.crear_socio(db, socio)
+    try:
+        return socio_service.crear_socio(db, socio)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 @router.get("/", response_model=list[SocioResponse])
@@ -64,10 +67,13 @@ async def actualizar_socio(
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
-    socio = socio_service.actualizar_socio(db, socio_id, data)
-    if not socio:
-        raise HTTPException(status_code=404, detail="Socio no encontrado")
-    return socio
+    try:
+        socio = socio_service.actualizar_socio(db, socio_id, data)
+        if not socio:
+            raise HTTPException(status_code=404, detail="Socio no encontrado")
+        return socio
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 @router.delete("/{socio_id}", response_model=SocioResponse)

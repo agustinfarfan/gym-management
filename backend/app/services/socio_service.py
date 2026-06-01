@@ -18,6 +18,14 @@ def crear_socio(db: Session, socio_data: SocioCreate) -> Socio:
       - Si monto_pago_inicial == 0 o None, queda en deuda (sin pago).
       - Si monto_pago_inicial < plan.precio, pago parcial → estado pago 'parcial'.
     """
+    # Validar que no exista un socio con el mismo DNI
+    if db.query(Socio).filter(Socio.dni == socio_data.dni).first():
+        raise ValueError("Ya existe un socio con este DNI.")
+
+    # Validar que no exista un socio con el mismo Email
+    if db.query(Socio).filter(Socio.email == socio_data.email).first():
+        raise ValueError("Ya existe un socio con este correo electrónico.")
+
     # Extraer campos extra que no pertenecen al modelo Socio
     monto_pago_inicial = socio_data.monto_pago_inicial
     metodo_pago = socio_data.metodo_pago or "efectivo"
@@ -111,6 +119,13 @@ def actualizar_socio(db: Session, socio_id: int, data: SocioUpdate) -> Socio | N
     socio = db.query(Socio).filter(Socio.id == socio_id).first()
     if not socio:
         return None
+
+    # Validar que no se duplique el correo de otro socio si se intenta cambiar
+    if data.email:
+        socio_duplicado = db.query(Socio).filter(Socio.email == data.email, Socio.id != socio_id).first()
+        if socio_duplicado:
+            raise ValueError("Ya existe un socio con este correo electrónico.")
+
     for key, value in data.model_dump(exclude_unset=True).items():
         setattr(socio, key, value)
     db.commit()
