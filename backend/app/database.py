@@ -4,13 +4,20 @@ from app.config import get_settings
 
 settings = get_settings()
 
-engine = create_engine(
-    settings.DATABASE_URL,
-    pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
-    echo=settings.DEBUG,
-)
+if settings.USE_SQLITE:
+    engine = create_engine(
+        settings.DATABASE_URL,
+        connect_args={"check_same_thread": False},
+        echo=settings.DEBUG,
+    )
+else:
+    engine = create_engine(
+        settings.DATABASE_URL,
+        pool_pre_ping=True,
+        pool_size=10,
+        max_overflow=20,
+        echo=settings.DEBUG,
+    )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -28,12 +35,12 @@ def init_db():
     
     try:
         if not db.query(Administrador).first():
-            from app.services.auth_service import get_password_hash
+            from app.utils.security import hash_password
             default_admin = Administrador(
                 nombre="Admin",
                 apellido="Principal",
                 email="admin@gimnasio.com",
-                password_hash=get_password_hash("admin123"),
+                password_hash=hash_password("admin123"),
                 rol="admin",
                 activo=True
             )

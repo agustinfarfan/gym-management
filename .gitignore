@@ -23,3 +23,11 @@ frontend/dist/
 *.swo
 Thumbs.db
 .DS_Store
+
+# ========================
+# Database / Local files
+# ========================
+*.db
+*.sqlite
+*.sqlite3
+

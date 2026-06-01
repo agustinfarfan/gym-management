@@ -6,6 +6,9 @@ class Settings(BaseSettings):
     """Configuración centralizada del backend. Lee variables desde .env"""
 
     # Database
+    USE_SQLITE: bool = False
+    SQLITE_DB_PATH: str = "gimnasio.db"
+
     DB_SERVER: str = "localhost"
     DB_NAME: str = "gimnasio_db"
     DB_USER: str = "sa"
@@ -23,6 +26,8 @@ class Settings(BaseSettings):
 
     @property
     def DATABASE_URL(self) -> str:
+        if self.USE_SQLITE:
+            return f"sqlite:///{self.SQLITE_DB_PATH}"
         driver_encoded = self.DB_DRIVER.replace(" ", "+")
         return (
             f"mssql+pyodbc://{self.DB_USER}:{self.DB_PASSWORD}"

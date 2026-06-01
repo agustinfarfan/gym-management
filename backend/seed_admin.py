@@ -17,7 +17,7 @@ def seed():
         ).first()
 
         if existing:
-            print("⚠️  Ya existe un admin con ese email. No se creó duplicado.")
+            print("INFO: Ya existe un admin con ese email. No se creó duplicado.")
             return
 
         admin = Administrador(
@@ -31,7 +31,7 @@ def seed():
         )
         db.add(admin)
         db.commit()
-        print("✅ Admin creado exitosamente:")
+        print("SUCCESS: Admin creado exitosamente:")
         print(f"   Email:    admin@gimnasio.com")
         print(f"   Password: admin123")
         print(f"   Rol:      admin")
