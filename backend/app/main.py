@@ -46,8 +46,9 @@ app.include_router(socios.router,  prefix="/socios",  tags=["Socios"])
 app.include_router(pagos.router,   prefix="/pagos",   tags=["Pagos"])
 app.include_router(admin.router,   prefix="/admin",   tags=["Administradores / Entrenadores"])
 app.include_router(rutinas.router, prefix="/rutinas", tags=["Rutinas"])
-from app.routers import planes
+from app.routers import planes, sucursales
 app.include_router(planes.router,  prefix="/planes",  tags=["Planes"])
+app.include_router(sucursales.router, prefix="/sucursales", tags=["Sucursales"])
 
 
 @app.get("/", tags=["Health"])

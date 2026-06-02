@@ -15,6 +15,8 @@ class Administrador(Base):
     telefono = Column(String(20))
     dni = Column(String(15), unique=True)
     rol = Column(String(20), default="entrenador")  # admin | entrenador
+    legajo = Column(String(50), nullable=True)
+    especialidades = Column(String(255), nullable=True)
     sucursal_id = Column(Integer, ForeignKey("sucursales.id"), nullable=True)
     activo = Column(Boolean, default=True)
     created_at = Column(DateTime, server_default=func.now())

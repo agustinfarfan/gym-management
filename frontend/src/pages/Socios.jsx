@@ -12,6 +12,7 @@ const emptyForm = { nombre: '', apellido: '', email: '', telefono: '', dni: '', 
 export default function Socios() {
   const [socios, setSocios] = useState([]);
   const [planes, setPlanes] = useState([]);
+  const [sucursales, setSucursales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -36,8 +37,15 @@ export default function Socios() {
     } catch { /* handle */ }
   };
 
+  const fetchSucursales = async () => {
+    try {
+      const res = await api.get('/sucursales/');
+      setSucursales(res.data);
+    } catch { /* handle */ }
+  };
+
   useEffect(() => { fetchSocios(); }, [search]);
-  useEffect(() => { fetchPlanes(); }, []);
+  useEffect(() => { fetchPlanes(); fetchSucursales(); }, []);
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setError(null); setShowModal(true); };
   const openEdit = (socio) => {
@@ -244,6 +252,11 @@ export default function Socios() {
     { key: 'dni', label: 'DNI' },
     { key: 'email', label: 'Email' },
     { key: 'telefono', label: 'Teléfono' },
+    { key: 'sucursal', label: 'Sucursal', render: (r) => {
+      if (!r.sucursal_id) return <span className="text-gray-500 italic">Sin sucursal</span>;
+      const s = sucursales.find(s => s.id === r.sucursal_id);
+      return s ? s.nombre : 'Desconocida';
+    }},
     { key: 'estado', label: 'Estado', render: (r) => estadoBadge(r.estado) },
   ];
 
@@ -271,11 +284,7 @@ export default function Socios() {
         columns={columns} data={socios} loading={loading}
         emptyMsg="No se encontraron socios"
         actions={(row) => (
-          <>
-            <button onClick={() => openProfile(row)} className="text-blue-400 hover:text-blue-300 text-sm font-medium">Ver Historial</button>
-            <button onClick={() => openEdit(row)} className="text-primary-400 hover:text-primary-300 text-sm font-medium">Editar</button>
-            <button onClick={() => setConfirmBaja(row)} className="text-red-400 hover:text-red-300 text-sm font-medium">Baja</button>
-          </>
+          <button onClick={() => openProfile(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
         )}
       />
 
@@ -285,13 +294,38 @@ export default function Socios() {
       {profileSocio && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
           <div className="card w-full max-w-2xl p-6 animate-fade-in max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-gray-100">
-                Historial de: {profileSocio.nombre} {profileSocio.apellido}
-              </h2>
+            <div className="flex justify-between items-start mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-100">
+                  Detalle de Socio: {profileSocio.nombre} {profileSocio.apellido}
+                </h2>
+                <div className="flex items-center gap-3 mt-2">
+                  <span className="text-gray-400 text-sm">ID: {profileSocio.id}</span>
+                  {estadoBadge(profileSocio.estado)}
+                </div>
+              </div>
               <button onClick={() => setProfileSocio(null)} className="text-gray-400 hover:text-white">&times;</button>
             </div>
             
+            {/* Datos del Socio */}
+            <div className="bg-surface-800/80 border border-gray-700/50 rounded-lg p-5 mb-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold text-gray-200">Información Personal</h3>
+                <div className="flex gap-2">
+                  <button onClick={() => { setProfileSocio(null); openEdit(profileSocio); }} className="btn-secondary py-1 px-3 text-sm flex items-center gap-1">✏️ Editar</button>
+                  <button onClick={() => { setProfileSocio(null); setConfirmBaja(profileSocio); }} className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-1 px-3 rounded text-sm transition-colors flex items-center gap-1">🗑️ Baja</button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div><span className="text-gray-500 block mb-0.5">DNI</span> <span className="text-gray-200">{profileSocio.dni}</span></div>
+                <div><span className="text-gray-500 block mb-0.5">Email</span> <span className="text-gray-200">{profileSocio.email}</span></div>
+                <div><span className="text-gray-500 block mb-0.5">Teléfono</span> <span className="text-gray-200">{profileSocio.telefono}</span></div>
+                <div><span className="text-gray-500 block mb-0.5">Nacimiento</span> <span className="text-gray-200">{profileSocio.fecha_nacimiento ? new Date(profileSocio.fecha_nacimiento.includes('T') ? profileSocio.fecha_nacimiento : profileSocio.fecha_nacimiento + 'T00:00:00').toLocaleDateString() : 'N/A'}</span></div>
+                <div><span className="text-gray-500 block mb-0.5">Sucursal</span> <span className="text-gray-200">{profileSocio.sucursal_id ? (sucursales.find(s => s.id === profileSocio.sucursal_id)?.nombre || 'Desconocida') : 'Sin asignar'}</span></div>
+                <div><span className="text-gray-500 block mb-0.5">Plan actual</span> <span className="text-gray-200">{profileSocio.plan_id ? (planes.find(p => p.id === profileSocio.plan_id)?.nombre || 'Desconocido') : 'Sin plan'}</span></div>
+              </div>
+            </div>
+
             <div className="mb-4">
               <h3 className="text-lg font-semibold text-gray-200 mb-2">Pagos Realizados</h3>
               {loadingPagos && socioPagos.length === 0 ? (
@@ -445,13 +479,22 @@ export default function Socios() {
                 </div>
               </div>
 
-              {/* Plan de Cuota */}
-              <div className="border-t border-gray-700/50 pt-3 mt-1">
-                <label className="label">Plan de Cuota</label>
-                <select className="input-field" value={form.plan_id} onChange={(e) => handlePlanChange(e.target.value)} required>
-                  <option value="">Seleccionar plan...</option>
-                  {planes.map((p) => <option key={p.id} value={p.id}>{p.nombre} — {p.meses} mes(es) — ${Number(p.precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</option>)}
-                </select>
+              {/* Plan de Cuota y Sucursal */}
+              <div className="border-t border-gray-700/50 pt-3 mt-1 grid grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Plan de Cuota</label>
+                  <select className="input-field" value={form.plan_id} onChange={(e) => handlePlanChange(e.target.value)} required>
+                    <option value="">Seleccionar plan...</option>
+                    {planes.map((p) => <option key={p.id} value={p.id}>{p.nombre} — {p.meses} mes(es) — ${Number(p.precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Sucursal</label>
+                  <select className="input-field" value={form.sucursal_id} onChange={(e) => setForm({ ...form, sucursal_id: e.target.value })}>
+                    <option value="">Sin asignar / Opcional</option>
+                    {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                  </select>
+                </div>
               </div>
 
               {/* Pago Inicial — solo en creación y con plan seleccionado */}
