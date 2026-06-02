@@ -8,6 +8,7 @@ import Socios from './pages/Socios';
 import Pagos from './pages/Pagos';
 import Rutinas from './pages/Rutinas';
 import Entrenadores from './pages/Entrenadores';
+import QREdificio from './pages/QREdificio';
 
 export default function App() {
   return (
@@ -30,6 +31,7 @@ export default function App() {
             <Route path="/pagos" element={<Pagos />} />
             <Route path="/rutinas" element={<Rutinas />} />
             <Route path="/entrenadores" element={<Entrenadores />} />
+            <Route path="/qr-edificio" element={<QREdificio />} />
           </Route>
         </Routes>
       </BrowserRouter>

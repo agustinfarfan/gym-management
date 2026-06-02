@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     APP_NAME: str = "Sistema de Gestión - Gimnasio"
     DEBUG: bool = True
 
+    # Email / SMTP
+    SMTP_ENABLED: bool = False  # False en desarrollo; True cuando se configure un servidor real
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""  # Si vacío, usa SMTP_USER como remitente
+
     @property
     def DATABASE_URL(self) -> str:
         if self.USE_SQLITE:

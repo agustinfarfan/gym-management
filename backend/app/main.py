@@ -1,10 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
+import os
 
 from app.config import get_settings
 from app.database import init_db
-from app.routers import socios, pagos, admin, rutinas, auth
+from app.routers import socios, pagos, admin, rutinas, auth, qr
 
 settings = get_settings()
 
@@ -13,6 +15,9 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     """Inicializa la base de datos al arrancar el servidor."""
     init_db()
+    # Crear directorio de uploads si no existe
+    uploads_dir = os.path.join(os.path.dirname(__file__), "..", "uploads", "qr")
+    os.makedirs(uploads_dir, exist_ok=True)
     yield
 
 
@@ -46,8 +51,14 @@ app.include_router(socios.router,  prefix="/socios",  tags=["Socios"])
 app.include_router(pagos.router,   prefix="/pagos",   tags=["Pagos"])
 app.include_router(admin.router,   prefix="/admin",   tags=["Administradores / Entrenadores"])
 app.include_router(rutinas.router, prefix="/rutinas", tags=["Rutinas"])
+app.include_router(qr.router,      prefix="/qr",      tags=["QR Edificio"])
 from app.routers import planes
 app.include_router(planes.router,  prefix="/planes",  tags=["Planes"])
+
+# Montar carpeta uploads como archivos estáticos
+uploads_path = os.path.join(os.path.dirname(__file__), "..", "uploads")
+os.makedirs(uploads_path, exist_ok=True)
+app.mount("/static", StaticFiles(directory=uploads_path), name="static")
 
 
 @app.get("/", tags=["Health"])

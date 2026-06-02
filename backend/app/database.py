@@ -26,7 +26,7 @@ Base = declarative_base()
 
 def init_db():
     """Crea todas las tablas definidas en los modelos si no existen."""
-    from app.models import socio, pago, admin, rutina, sucursal, historial_socio  # noqa: F401
+    from app.models import socio, pago, admin, rutina, sucursal, historial_socio, qr_edificio  # noqa: F401
     Base.metadata.create_all(bind=engine)
     
     # Seeders para Administradores

@@ -7,6 +7,7 @@ const navItems = [
   { to: '/pagos',        label: 'Pagos',         icon: '💳' },
   { to: '/rutinas',      label: 'Rutinas',       icon: '🏋️' },
   { to: '/entrenadores', label: 'Entrenadores',  icon: '🧑‍🏫' },
+  { to: '/qr-edificio',  label: 'QR Edificio',   icon: '📲' },
 ];
 
 export default function Sidebar() {
