@@ -32,11 +32,21 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""  # Si vacío, usa SMTP_USER como remitente
 
+    DB_TRUSTED_CONNECTION: bool = False
+
     @property
     def DATABASE_URL(self) -> str:
         if self.USE_SQLITE:
             return f"sqlite:///{self.SQLITE_DB_PATH}"
         driver_encoded = self.DB_DRIVER.replace(" ", "+")
+        
+        # Si se usa autenticación de Windows o no hay usuario definido
+        if self.DB_TRUSTED_CONNECTION or not self.DB_USER:
+            return (
+                f"mssql+pyodbc://{self.DB_SERVER}/{self.DB_NAME}"
+                f"?driver={driver_encoded}&Trusted_Connection=yes"
+            )
+            
         return (
             f"mssql+pyodbc://{self.DB_USER}:{self.DB_PASSWORD}"
             f"@{self.DB_SERVER}/{self.DB_NAME}"

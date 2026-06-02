@@ -10,6 +10,8 @@ class AdminBase(BaseModel):
     telefono: Optional[str] = None
     dni: Optional[str] = None
     rol: Optional[str] = "entrenador"
+    legajo: Optional[str] = None
+    especialidades: Optional[str] = None
     activo: Optional[bool] = True
     sucursal_id: Optional[int] = None
 
@@ -25,6 +27,8 @@ class AdminUpdate(BaseModel):
     email: Optional[EmailStr] = None
     telefono: Optional[str] = None
     rol: Optional[str] = None
+    legajo: Optional[str] = None
+    especialidades: Optional[str] = None
     activo: Optional[bool] = None
     sucursal_id: Optional[int] = None
 

@@ -8,7 +8,7 @@ if settings.USE_SQLITE:
     engine = create_engine(
         settings.DATABASE_URL,
         connect_args={"check_same_thread": False},
-        echo=settings.DEBUG,
+        echo=False,
     )
 else:
     engine = create_engine(
@@ -16,7 +16,7 @@ else:
         pool_pre_ping=True,
         pool_size=10,
         max_overflow=20,
-        echo=settings.DEBUG,
+        echo=False,
     )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

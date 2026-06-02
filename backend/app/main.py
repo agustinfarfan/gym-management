@@ -52,8 +52,9 @@ app.include_router(pagos.router,   prefix="/pagos",   tags=["Pagos"])
 app.include_router(admin.router,   prefix="/admin",   tags=["Administradores / Entrenadores"])
 app.include_router(rutinas.router, prefix="/rutinas", tags=["Rutinas"])
 app.include_router(qr.router,      prefix="/qr",      tags=["QR Edificio"])
-from app.routers import planes
+from app.routers import planes, sucursales
 app.include_router(planes.router,  prefix="/planes",  tags=["Planes"])
+app.include_router(sucursales.router, prefix="/sucursales", tags=["Sucursales"])
 
 # Montar carpeta uploads como archivos estáticos
 uploads_path = os.path.join(os.path.dirname(__file__), "..", "uploads")
