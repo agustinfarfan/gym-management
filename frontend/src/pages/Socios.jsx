@@ -119,6 +119,26 @@ export default function Socios() {
       return;
     }
 
+    // Validar monto de pago inicial (solo en creación y si hay un plan seleccionado)
+    if (!editing && form.plan_id && selectedPlan) {
+      const pInicialStr = form.monto_pago_inicial !== undefined && form.monto_pago_inicial !== null ? form.monto_pago_inicial.toString().trim() : "";
+      if (pInicialStr !== "") {
+        if (!/^\d+(\.\d+)?$/.test(pInicialStr)) {
+          setError("El monto de pago inicial debe ser un número válido (sin letras).");
+          return;
+        }
+        const pInicialVal = Number(pInicialStr);
+        if (pInicialVal < 0) {
+          setError("El monto de pago inicial no puede ser negativo.");
+          return;
+        }
+        if (pInicialVal > selectedPlan.precio) {
+          setError(`El monto de pago inicial ($${pInicialVal}) no puede superar el precio del plan ($${selectedPlan.precio}).`);
+          return;
+        }
+      }
+    }
+
     const payload = {
       ...form,
       nombre: nombreVal,
@@ -335,27 +355,84 @@ export default function Socios() {
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="label">Nombre</label>
-                  <input className="input-field" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} required />
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="label !mb-0">Nombre</label>
+                    <span className={`text-xs tabular-nums ${form.nombre.length >= 100 ? 'text-red-400' : form.nombre.length >= 80 ? 'text-amber-400' : 'text-gray-500'}`}>
+                      {form.nombre.length} / 100
+                    </span>
+                  </div>
+                  <input
+                    className="input-field"
+                    value={form.nombre}
+                    onChange={(e) => setForm({ ...form, nombre: e.target.value.replace(/[^a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s'-]/g, '') })}
+                    maxLength={100}
+                    required
+                  />
                 </div>
                 <div>
-                  <label className="label">Apellido</label>
-                  <input className="input-field" value={form.apellido} onChange={(e) => setForm({ ...form, apellido: e.target.value })} required />
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="label !mb-0">Apellido</label>
+                    <span className={`text-xs tabular-nums ${form.apellido.length >= 100 ? 'text-red-400' : form.apellido.length >= 80 ? 'text-amber-400' : 'text-gray-500'}`}>
+                      {form.apellido.length} / 100
+                    </span>
+                  </div>
+                  <input
+                    className="input-field"
+                    value={form.apellido}
+                    onChange={(e) => setForm({ ...form, apellido: e.target.value.replace(/[^a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s'-]/g, '') })}
+                    maxLength={100}
+                    required
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="label">DNI</label>
-                  <input className="input-field" value={form.dni} onChange={(e) => setForm({ ...form, dni: e.target.value })} required disabled={!!editing} />
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="label !mb-0">DNI</label>
+                    <span className={`text-xs tabular-nums ${form.dni.length >= 12 ? 'text-red-400' : form.dni.length >= 6 ? 'text-emerald-400' : 'text-gray-500'}`}>
+                      {form.dni.length} / 12
+                    </span>
+                  </div>
+                  <input
+                    className="input-field"
+                    value={form.dni}
+                    onChange={(e) => setForm({ ...form, dni: e.target.value.replace(/\D/g, '') })}
+                    maxLength={12}
+                    required
+                    disabled={!!editing}
+                  />
                 </div>
                 <div>
-                  <label className="label">Teléfono</label>
-                  <input className="input-field" value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} required />
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="label !mb-0">Teléfono</label>
+                    <span className={`text-xs tabular-nums ${form.telefono.length >= 25 ? 'text-red-400' : form.telefono.length >= 20 ? 'text-amber-400' : 'text-gray-500'}`}>
+                      {form.telefono.length} / 25
+                    </span>
+                  </div>
+                  <input
+                    className="input-field"
+                    value={form.telefono}
+                    onChange={(e) => setForm({ ...form, telefono: e.target.value.replace(/[^0-9+\s()-]/g, '') })}
+                    maxLength={25}
+                    required
+                  />
                 </div>
               </div>
               <div>
-                <label className="label">Email</label>
-                <input type="email" className="input-field" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+                <div className="flex justify-between items-center mb-1">
+                  <label className="label !mb-0">Email</label>
+                  <span className={`text-xs tabular-nums ${form.email.length >= 150 ? 'text-red-400' : form.email.length >= 120 ? 'text-amber-400' : 'text-gray-500'}`}>
+                    {form.email.length} / 150
+                  </span>
+                </div>
+                <input
+                  type="email"
+                  className="input-field"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  maxLength={150}
+                  required
+                />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -388,10 +465,17 @@ export default function Socios() {
                     <div>
                       <label className="label">Monto a Pagar ($)</label>
                       <input
-                        type="number" step="0.01" min="0"
+                        type="number" step="0.01" min="0" max={selectedPlan.precio}
                         className="input-field" 
                         value={form.monto_pago_inicial}
-                        onChange={(e) => setForm({ ...form, monto_pago_inicial: e.target.value })}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val !== '' && Number(val) > selectedPlan.precio) {
+                            setForm({ ...form, monto_pago_inicial: selectedPlan.precio.toString() });
+                          } else {
+                            setForm({ ...form, monto_pago_inicial: val });
+                          }
+                        }}
                         placeholder="0.00"
                       />
                     </div>

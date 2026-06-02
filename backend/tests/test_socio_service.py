@@ -315,3 +315,63 @@ def test_crear_socio_formatos_invalidos():
         )
     assert "Teléfono inválido" in str(excinfo.value)
 
+
+def test_crear_socio_pago_inicial_excesivo(db_session):
+    plan = Plan(nombre="Mensual", meses=1, precio=1000.0, estado="activo")
+    db_session.add(plan)
+    db_session.commit()
+
+    socio_data = SocioCreate(
+        nombre="Juan",
+        apellido="Perez",
+        email="juan@perez.com",
+        dni="12345678",
+        telefono="12345678",
+        fecha_inicio=date.today(),
+        plan_id=plan.id,
+        monto_pago_inicial=1200.0,  # Greater than plan price (1000.0)
+    )
+
+    with pytest.raises(ValueError) as excinfo:
+        crear_socio(db_session, socio_data)
+    assert "no puede superar el precio del plan" in str(excinfo.value)
+
+
+def test_crear_socio_pago_inicial_negativo(db_session):
+    plan = Plan(nombre="Mensual", meses=1, precio=1000.0, estado="activo")
+    db_session.add(plan)
+    db_session.commit()
+
+    socio_data = SocioCreate(
+        nombre="Juan",
+        apellido="Perez",
+        email="juan@perez.com",
+        dni="12345678",
+        telefono="12345678",
+        fecha_inicio=date.today(),
+        plan_id=plan.id,
+        monto_pago_inicial=-100.0,  # Negative
+    )
+
+    with pytest.raises(ValueError) as excinfo:
+        crear_socio(db_session, socio_data)
+    assert "no puede ser negativo" in str(excinfo.value)
+
+
+def test_crear_socio_pago_inicial_sin_plan(db_session):
+    socio_data = SocioCreate(
+        nombre="Juan",
+        apellido="Perez",
+        email="juan@perez.com",
+        dni="12345678",
+        telefono="12345678",
+        fecha_inicio=date.today(),
+        plan_id=None,
+        monto_pago_inicial=100.0,  # Pago inicial set but no plan
+    )
+
+    with pytest.raises(ValueError) as excinfo:
+        crear_socio(db_session, socio_data)
+    assert "sin seleccionar un plan" in str(excinfo.value)
+
+

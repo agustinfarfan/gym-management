@@ -40,6 +40,15 @@ def crear_socio(db: Session, socio_data: SocioCreate) -> Socio:
     if socio.plan_id:
         plan = db.query(Plan).filter(Plan.id == socio.plan_id).first()
 
+    if monto_pago_inicial is not None:
+        if not plan and monto_pago_inicial > 0:
+            raise ValueError("No se puede registrar un pago inicial sin seleccionar un plan.")
+        if plan:
+            if monto_pago_inicial < 0:
+                raise ValueError("El monto de pago inicial no puede ser negativo.")
+            if monto_pago_inicial > plan.precio:
+                raise ValueError(f"El monto de pago inicial (${monto_pago_inicial}) no puede superar el precio del plan (${plan.precio}).")
+
     if plan:
         # Calcular fecha de vencimiento
         import calendar
