@@ -196,8 +196,8 @@ export default function Pagos() {
   };
 
   const badgeCuota = (estado) => {
-    const map = { al_dia: 'badge-success', por_vencer: 'badge-warning', vencido: 'badge-danger' };
-    const textMap = { al_dia: 'Al Día', por_vencer: 'Por Vencer', vencido: 'En Deuda' };
+    const map = { al_dia: 'badge-success', por_vencer: 'badge-warning', vencido: 'badge-danger', pago_incompleto: 'badge-info bg-orange-500/20 text-orange-400 border border-orange-500/30' };
+    const textMap = { al_dia: 'Al Día', por_vencer: 'Por Vencer', vencido: 'En Deuda', pago_incompleto: 'Pago Incompleto' };
     return <span className={map[estado] || 'badge-info'}>{textMap[estado] || estado}</span>;
   };
 
@@ -369,6 +369,7 @@ export default function Pagos() {
                       const pct = cuota.porcentaje_pagado || 0;
                       const esVencido = cuota.estado_cuota === 'vencido';
                       const esPorVencer = cuota.estado_cuota === 'por_vencer';
+                      const esPagoIncompleto = cuota.estado_cuota === 'pago_incompleto';
                       return (
                         <div
                           key={cuota.socio_id}
@@ -377,15 +378,17 @@ export default function Pagos() {
                               ? 'bg-gradient-to-br from-red-950/40 to-surface-800 border-red-500/30'
                               : esPorVencer
                               ? 'bg-gradient-to-br from-amber-950/40 to-surface-800 border-amber-500/30'
+                              : esPagoIncompleto
+                              ? 'bg-gradient-to-br from-orange-950/40 to-surface-800 border-orange-500/30'
                               : 'bg-gradient-to-br from-surface-800 to-surface-900 border-gray-700/50'
                           }`}
                         >
                           {/* Estado badge */}
                           <div className="absolute top-3 right-3">
                             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                              esVencido ? 'bg-red-500/20 text-red-400' : esPorVencer ? 'bg-amber-500/20 text-amber-400' : 'bg-blue-500/20 text-blue-400'
+                              esVencido ? 'bg-red-500/20 text-red-400' : esPorVencer ? 'bg-amber-500/20 text-amber-400' : esPagoIncompleto ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'
                             }`}>
-                              {esVencido ? '⚠ En Deuda' : esPorVencer ? '⏰ Por Vencer' : 'Pendiente'}
+                              {esVencido ? '⚠ En Deuda' : esPorVencer ? '⏰ Por Vencer' : esPagoIncompleto ? '⏳ Pago Incompleto' : 'Pendiente'}
                             </span>
                           </div>
 
@@ -438,6 +441,8 @@ export default function Pagos() {
                             className={`w-full py-2 rounded-lg text-sm font-semibold transition-all ${
                               esVencido
                                 ? 'bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30'
+                                : esPagoIncompleto
+                                ? 'bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/30'
                                 : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30'
                             }`}
                           >

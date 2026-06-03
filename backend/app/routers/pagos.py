@@ -5,7 +5,7 @@ from datetime import date
 
 from app.schemas.pago import PagoCreate, PagoUpdate, PagoResponse
 from app.services import pago_service
-from app.utils.dependencies import get_db, get_current_user
+from app.utils.dependencies import get_db, require_admin_role
 
 router = APIRouter()
 
@@ -14,7 +14,7 @@ router = APIRouter()
 async def registrar_pago(
     pago: PagoCreate,
     db: Session = Depends(get_db),
-    _current_user=Depends(get_current_user),
+    _current_user=Depends(require_admin_role),
 ):
     return pago_service.crear_pago(db, pago)
 
@@ -28,7 +28,7 @@ async def listar_pagos(
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
-    _current_user=Depends(get_current_user),
+    _current_user=Depends(require_admin_role),
 ):
     return pago_service.obtener_pagos(
         db, socio_id, estado, fecha_desde, fecha_hasta, skip, limit
@@ -38,7 +38,7 @@ async def listar_pagos(
 @router.get("/cuotas-pendientes")
 async def cuotas_pendientes(
     db: Session = Depends(get_db),
-    _current_user=Depends(get_current_user),
+    _current_user=Depends(require_admin_role),
 ):
     """
     Retorna cuotas pendientes auto-generadas para socios con deuda o pago parcial.
@@ -51,7 +51,7 @@ async def cuotas_pendientes(
 async def detalle_pago(
     pago_id: int,
     db: Session = Depends(get_db),
-    _current_user=Depends(get_current_user),
+    _current_user=Depends(require_admin_role),
 ):
     pago = pago_service.obtener_pago(db, pago_id)
     if not pago:
@@ -64,7 +64,7 @@ async def actualizar_pago(
     pago_id: int,
     data: PagoUpdate,
     db: Session = Depends(get_db),
-    _current_user=Depends(get_current_user),
+    _current_user=Depends(require_admin_role),
 ):
     pago = pago_service.actualizar_pago(db, pago_id, data)
     if not pago:

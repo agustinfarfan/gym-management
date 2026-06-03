@@ -4,26 +4,39 @@ import DataTable from '../components/DataTable';
 
 const estadoBadge = (estado) => {
   const map = { activo: 'badge-success', inactivo: 'badge-danger', suspendido: 'badge-warning' };
-  return <span className={map[estado] || 'badge-info'}>{estado}</span>;
+  return <span className={map[estado?.toLowerCase()] || 'badge-info'}>{estado}</span>;
 };
 
-const emptyForm = { nombre: '', apellido: '', email: '', telefono: '', dni: '', fecha_nacimiento: '', fecha_inicio: '', sucursal_id: '', estado: 'activo', plan_id: '', monto_pago_inicial: '', metodo_pago: 'efectivo' };
+const estadoCuentaBadge = (estado) => {
+  const e = estado?.toLowerCase() || '';
+  if (e === 'al día' || e === 'al_dia') return <span className="badge-success">Al Día</span>;
+  if (e === 'por vencer' || e === 'por_vencer') return <span className="badge-warning">Por Vencer</span>;
+  if (e === 'vencida' || e === 'vencido') return <span className="badge-danger">Vencida</span>;
+  if (e === 'pago incompleto' || e === 'pago_incompleto') return <span className="badge-info bg-orange-500/20 text-orange-400 border border-orange-500/30">Pago Incompleto</span>;
+  return <span className="badge-info">{estado || 'N/A'}</span>;
+};
+
+const emptyForm = { nombre: '', apellido: '', email: '', telefono: '', dni: '', fecha_nacimiento: '', fecha_inicio: '', sucursal_id: '', estado: 'activo', plan_id: '', monto_pago_inicial: '', metodo_pago: 'efectivo', profesor_id: '' };
 
 export default function Socios() {
   const [socios, setSocios] = useState([]);
   const [planes, setPlanes] = useState([]);
   const [sucursales, setSucursales] = useState([]);
+  const [entrenadores, setEntrenadores] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
+  const [estadoCuentaFilter, setEstadoCuentaFilter] = useState('');
 
   const fetchSocios = async () => {
     setLoading(true);
     try {
-      const params = search ? { search } : {};
+      const params = {};
+      if (search) params.search = search;
+      if (estadoCuentaFilter) params.estado_cuenta = estadoCuentaFilter;
       const res = await api.get('/socios/', { params });
       setSocios(res.data);
     } catch { /* handle */ }
@@ -44,8 +57,15 @@ export default function Socios() {
     } catch { /* handle */ }
   };
 
-  useEffect(() => { fetchSocios(); }, [search]);
-  useEffect(() => { fetchPlanes(); fetchSucursales(); }, []);
+  const fetchEntrenadores = async () => {
+    try {
+      const res = await api.get('/admin/?rol=entrenador');
+      setEntrenadores(res.data.filter(a => a.activo));
+    } catch { /* handle */ }
+  };
+
+  useEffect(() => { fetchSocios(); }, [search, estadoCuentaFilter]);
+  useEffect(() => { fetchPlanes(); fetchSucursales(); fetchEntrenadores(); }, []);
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setError(null); setShowModal(true); };
   const openEdit = (socio) => {
@@ -58,6 +78,7 @@ export default function Socios() {
       sucursal_id: socio.sucursal_id || '',
       estado: socio.estado || 'activo',
       plan_id: socio.plan_id || '',
+      profesor_id: socio.profesor_id || '',
       monto_pago_inicial: '',
       metodo_pago: 'efectivo',
     });
@@ -154,7 +175,8 @@ export default function Socios() {
       dni: dniVal,
       telefono: telefonoVal,
       email: emailVal,
-      sucursal_id: form.sucursal_id ? Number(form.sucursal_id) : null
+      sucursal_id: form.sucursal_id ? Number(form.sucursal_id) : null,
+      profesor_id: form.profesor_id ? Number(form.profesor_id) : null
     };
 
     if (!payload.fecha_nacimiento) delete payload.fecha_nacimiento;
@@ -257,7 +279,8 @@ export default function Socios() {
       const s = sucursales.find(s => s.id === r.sucursal_id);
       return s ? s.nombre : 'Desconocida';
     }},
-    { key: 'estado', label: 'Estado', render: (r) => estadoBadge(r.estado) },
+    { key: 'estado_cuenta', label: 'Cuenta', render: (r) => estadoCuentaBadge(r.estado_cuenta) },
+    { key: 'estado', label: 'Socio', render: (r) => estadoBadge(r.estado) },
   ];
 
   return (
@@ -271,13 +294,24 @@ export default function Socios() {
         <button onClick={openCreate} className="btn-primary">+ Nuevo Socio</button>
       </div>
 
-      {/* Search */}
-      <div className="mb-6">
+      {/* Filters */}
+      <div className="mb-6 flex gap-4">
         <input
           type="text" placeholder="Buscar por nombre, DNI o email..."
           value={search} onChange={(e) => setSearch(e.target.value)}
-          className="input-field max-w-md"
+          className="input-field max-w-md flex-grow"
         />
+        <select 
+          className="input-field max-w-[200px]"
+          value={estadoCuentaFilter}
+          onChange={(e) => setEstadoCuentaFilter(e.target.value)}
+        >
+          <option value="">Todos los Estados</option>
+          <option value="Al día">Al Día</option>
+          <option value="Por vencer">Por Vencer</option>
+          <option value="Pago Incompleto">Pago Incompleto</option>
+          <option value="Vencida">Vencida</option>
+        </select>
       </div>
 
       <DataTable
@@ -302,6 +336,7 @@ export default function Socios() {
                 <div className="flex items-center gap-3 mt-2">
                   <span className="text-gray-400 text-sm">ID: {profileSocio.id}</span>
                   {estadoBadge(profileSocio.estado)}
+                  {estadoCuentaBadge(profileSocio.estado_cuenta)}
                 </div>
               </div>
               <button onClick={() => setProfileSocio(null)} className="text-gray-400 hover:text-white">&times;</button>
@@ -323,6 +358,7 @@ export default function Socios() {
                 <div><span className="text-gray-500 block mb-0.5">Nacimiento</span> <span className="text-gray-200">{profileSocio.fecha_nacimiento ? new Date(profileSocio.fecha_nacimiento.includes('T') ? profileSocio.fecha_nacimiento : profileSocio.fecha_nacimiento + 'T00:00:00').toLocaleDateString() : 'N/A'}</span></div>
                 <div><span className="text-gray-500 block mb-0.5">Sucursal</span> <span className="text-gray-200">{profileSocio.sucursal_id ? (sucursales.find(s => s.id === profileSocio.sucursal_id)?.nombre || 'Desconocida') : 'Sin asignar'}</span></div>
                 <div><span className="text-gray-500 block mb-0.5">Plan actual</span> <span className="text-gray-200">{profileSocio.plan_id ? (planes.find(p => p.id === profileSocio.plan_id)?.nombre || 'Desconocido') : 'Sin plan'}</span></div>
+                <div><span className="text-gray-500 block mb-0.5">Prof. Cabecera</span> <span className="text-gray-200">{profileSocio.profesor_id ? (entrenadores.find(e => e.id === profileSocio.profesor_id)?.nombre + ' ' + entrenadores.find(e => e.id === profileSocio.profesor_id)?.apellido || 'Desconocido') : 'Sin profesor'}</span></div>
               </div>
             </div>
 
@@ -493,6 +529,15 @@ export default function Socios() {
                   <select className="input-field" value={form.sucursal_id} onChange={(e) => setForm({ ...form, sucursal_id: e.target.value })}>
                     <option value="">Sin asignar / Opcional</option>
                     {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Profesor de Cabecera</label>
+                  <select className="input-field" value={form.profesor_id} onChange={(e) => setForm({ ...form, profesor_id: e.target.value })}>
+                    <option value="">Sin asignar / Opcional</option>
+                    {entrenadores.map((e) => <option key={e.id} value={e.id}>{e.nombre} {e.apellido}</option>)}
                   </select>
                 </div>
               </div>

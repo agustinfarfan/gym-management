@@ -8,6 +8,8 @@ from app.models.socio import Socio
 from app.models.pago import Pago
 from app.models.plan import Plan
 from app.schemas.socio import SocioCreate, SocioUpdate
+from datetime import date, datetime
+from app.utils.email import send_email
 
 
 def crear_socio(db: Session, socio_data: SocioCreate) -> Socio:
@@ -100,12 +102,15 @@ def obtener_socios(
     estado: Optional[str] = None,
     sucursal_id: Optional[int] = None,
     search: Optional[str] = None,
+    estado_cuenta: Optional[str] = None,
     skip: int = 0,
     limit: int = 100,
 ) -> list[Socio]:
     query = db.query(Socio)
     if estado:
         query = query.filter(Socio.estado == estado)
+    if estado_cuenta:
+        query = query.filter(Socio.estado_cuenta == estado_cuenta)
     if sucursal_id:
         query = query.filter(Socio.sucursal_id == sucursal_id)
     if search:
@@ -166,12 +171,15 @@ def baja_socio(db: Session, socio_id: int) -> Socio | None:
     return socio
 
 
-def obtener_estado_cuotas(db: Session) -> list[dict]:
+def obtener_estado_cuotas(db: Session, socio_id: Optional[int] = None) -> list[dict]:
     """
     Retorna estado de cuotas con información de plan, monto pagado, faltante
     y porcentaje para la barra de progreso.
     """
-    socios = db.query(Socio).filter(Socio.estado == "activo").all()
+    query = db.query(Socio).filter(Socio.estado.in_(["activo", "inactivo"]))
+    if socio_id:
+        query = query.filter(Socio.id == socio_id)
+    socios = query.all()
     resultados = []
     hoy = date.today()
     limite_por_vencer = hoy + timedelta(days=7)
@@ -233,8 +241,11 @@ def obtener_estado_cuotas(db: Session) -> list[dict]:
         estado_cuota = "vencido"
         if fecha_venc:
             if monto_faltante > 0 and plan_precio > 0:
-                # Tiene deuda pendiente → en deuda
-                estado_cuota = "vencido" if fecha_venc < hoy else "por_vencer"
+                # Tiene deuda pendiente
+                if fecha_venc < hoy:
+                    estado_cuota = "vencido"
+                else:
+                    estado_cuota = "pago_incompleto" if monto_pagado > 0 else "por_vencer"
             elif fecha_venc < hoy:
                 estado_cuota = "vencido"
             elif hoy <= fecha_venc <= limite_por_vencer:
@@ -263,3 +274,68 @@ def obtener_estado_cuotas(db: Session) -> list[dict]:
         })
         
     return resultados
+def sincronizar_estados_y_notificar(db: Session):
+    hoy = date.today()
+    estados_data = obtener_estado_cuotas(db)
+    
+    map_estado = {
+        "vencido": "Vencida",
+        "pago_incompleto": "Pago Incompleto",
+        "por_vencer": "Por vencer",
+        "al_dia": "Al día"
+    }
+
+    socios_dict = { s["id"]: s for s in estados_data }
+
+    socios = db.query(Socio).filter(Socio.estado.in_(["activo", "inactivo"])).all()
+    for socio in socios:
+        info = socios_dict.get(socio.id)
+        if not info:
+            continue
+            
+        nuevo_estado = map_estado.get(info["estado_cuota"], "Al día")
+        
+        # Sincronizar estado general (Inactivo si está vencida, Activo si regulariza)
+        nuevo_estado_general = "inactivo" if nuevo_estado == "Vencida" else "activo"
+        
+        if socio.estado_cuenta != nuevo_estado or socio.estado != nuevo_estado_general:
+            socio.estado_cuenta = nuevo_estado
+            socio.estado = nuevo_estado_general
+            db.commit()
+
+        # Notificar
+        fecha_venc = info.get("fecha_vencimiento_actual")
+        if fecha_venc:
+            dias_restantes = (fecha_venc - hoy).days
+            if dias_restantes in (7, 3):
+                plan_nombre = info.get("plan_nombre", "Tu plan")
+                dias_texto = "7 días" if dias_restantes == 7 else "3 días"
+                asunto = f"Aviso de Vencimiento de Cuota - Faltan {dias_texto}"
+                cuerpo = f"Hola {socio.nombre},\n\nTe informamos que tu cuota correspondiente al plan '{plan_nombre}' está a punto de vencer en {dias_texto} (Fecha de vencimiento: {fecha_venc.strftime('%d/%m/%Y')}).\n\nPor favor, regulariza tu pago para evitar inconvenientes.\n\nSaludos,\nAdministración del Gimnasio."
+                send_email(socio.email, asunto, cuerpo)
+
+def actualizar_estado_socio(db: Session, socio_id: int):
+    """Actualiza el estado de cuenta y estado general de un solo socio sin emitir notificaciones."""
+    estados_data = obtener_estado_cuotas(db, socio_id=socio_id)
+    if not estados_data:
+        return
+        
+    info = estados_data[0]
+    map_estado = {
+        "vencido": "Vencida",
+        "pago_incompleto": "Pago Incompleto",
+        "por_vencer": "Por vencer",
+        "al_dia": "Al día"
+    }
+
+    socio = db.query(Socio).filter(Socio.id == socio_id).first()
+    if not socio:
+        return
+
+    nuevo_estado = map_estado.get(info["estado_cuota"], "Al día")
+    nuevo_estado_general = "inactivo" if nuevo_estado == "Vencida" else "activo"
+
+    if socio.estado_cuenta != nuevo_estado or socio.estado != nuevo_estado_general:
+        socio.estado_cuenta = nuevo_estado
+        socio.estado = nuevo_estado_general
+        db.commit()

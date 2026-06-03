@@ -8,6 +8,8 @@ export default function Rutinas() {
   const [rutinas, setRutinas] = useState([]);
   const [plantillas, setPlantillas] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [emailSending, setEmailSending] = useState(false);
+  const [assignProfesor, setAssignProfesor] = useState(true);
 
   // Modals state
   const [showModal, setShowModal] = useState(false); // For Creating/Editing
@@ -15,7 +17,7 @@ export default function Rutinas() {
   const [showAssignModal, setShowAssignModal] = useState(null); // The plantilla to assign
   
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ nombre: '', descripcion: '', fecha_inicio: '', fecha_fin: '', contenido: '' });
+  const [form, setForm] = useState({ nombre: '', descripcion: '', fecha_inicio: '', fecha_fin: '', contenido: '', ejercicios: [] });
   
   // Assign state
   const [selectedSociosIds, setSelectedSociosIds] = useState([]);
@@ -52,18 +54,28 @@ export default function Rutinas() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ nombre: '', descripcion: '', fecha_inicio: '', fecha_fin: '', contenido: '' });
+    setForm({ nombre: '', descripcion: '', fecha_inicio: '', fecha_fin: '', contenido: '', ejercicios: [] });
     setShowModal(true);
   };
 
   const openEdit = (r) => {
     setEditing(r);
+    let parsedEjercicios = [];
+    if (r.contenido) {
+      try {
+        parsedEjercicios = JSON.parse(r.contenido);
+        if (!Array.isArray(parsedEjercicios)) parsedEjercicios = [];
+      } catch (e) {
+        parsedEjercicios = [{ nombre: 'Texto Original', series: '', repeticiones: '', descansos: '', observaciones: r.contenido }];
+      }
+    }
     setForm({
       nombre: r.nombre,
       descripcion: r.descripcion || '',
       fecha_inicio: r.fecha_inicio || '',
       fecha_fin: r.fecha_fin || '',
-      contenido: r.contenido || ''
+      contenido: r.contenido || '',
+      ejercicios: parsedEjercicios
     });
     setShowModal(true);
   };
@@ -71,6 +83,16 @@ export default function Rutinas() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const payload = { ...form };
+    
+    // Convert ejercicios to JSON string
+    if (payload.ejercicios && payload.ejercicios.length > 0) {
+      payload.contenido = JSON.stringify(payload.ejercicios);
+    } else {
+      payload.contenido = '';
+    }
+    
+    delete payload.ejercicios;
+    
     if (!payload.fecha_inicio) delete payload.fecha_inicio;
     if (!payload.fecha_fin) delete payload.fecha_fin;
     if (!payload.contenido) delete payload.contenido;
@@ -110,10 +132,18 @@ export default function Rutinas() {
   const handleAssign = async () => {
     if (selectedSociosIds.length === 0) return;
     try {
+      if (assignProfesor && showAssignModal.entrenador_id) {
+        for (const s_id of selectedSociosIds) {
+          const socio = socios.find(s => s.id === s_id);
+          if (socio && !socio.profesor_id) {
+            await api.put(`/socios/${s_id}`, { profesor_id: showAssignModal.entrenador_id });
+          }
+        }
+      }
       await api.post(`/rutinas/${showAssignModal.id}/asignar`, { socios_ids: selectedSociosIds });
       setShowAssignModal(null);
       setSelectedSociosIds([]);
-      alert(`Rutina asignada a ${selectedSociosIds.length} socio(s) exitosamente.`);
+      alert(`Rutina asignada a ${selectedSociosIds.length} socio(s) exitosamente. Se les envió un email con la rutina.`);
     } catch {
       alert('Ocurrió un error al asignar la rutina.');
     }
@@ -125,6 +155,21 @@ export default function Rutinas() {
     } else {
       setSelectedSociosIds([...selectedSociosIds, id]);
     }
+  };
+
+  const addEjercicio = () => {
+    setForm({ ...form, ejercicios: [...form.ejercicios, { nombre: '', series: '', repeticiones: '', descansos: '', observaciones: '' }] });
+  };
+
+  const updateEjercicio = (index, field, value) => {
+    const newEjercicios = [...form.ejercicios];
+    newEjercicios[index][field] = value;
+    setForm({ ...form, ejercicios: newEjercicios });
+  };
+
+  const removeEjercicio = (index) => {
+    const newEjercicios = form.ejercicios.filter((_, i) => i !== index);
+    setForm({ ...form, ejercicios: newEjercicios });
   };
 
   const estadoBadge = (e) => {
@@ -268,11 +313,50 @@ export default function Rutinas() {
                   </div>
                 </div>
               )}
-              <div>
-                <label className="label">Contenido / Ejercicios</label>
-                <textarea className="input-field" rows="4" placeholder="Ej: Lunes - Press banca 3x10, Sentadillas 4x8..." value={form.contenido} onChange={(e) => setForm({ ...form, contenido: e.target.value })} />
+              
+              <div className="pt-2">
+                <div className="flex justify-between items-center mb-3">
+                  <label className="label !mb-0">Lista de Ejercicios</label>
+                  <button type="button" onClick={addEjercicio} className="text-sm text-primary-400 hover:text-primary-300 font-medium bg-primary-500/10 px-3 py-1 rounded-full">+ Agregar Ejercicio</button>
+                </div>
+                
+                {form.ejercicios.length === 0 ? (
+                  <div className="text-center py-6 bg-surface-800 rounded-lg border border-dashed border-gray-700">
+                    <p className="text-gray-500 text-sm">No hay ejercicios agregados a esta rutina.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4 max-h-80 overflow-y-auto pr-2 custom-scrollbar">
+                    {form.ejercicios.map((ej, idx) => (
+                      <div key={idx} className="bg-surface-800 border border-gray-700 p-4 rounded-lg relative group">
+                        <button type="button" onClick={() => removeEjercicio(idx)} className="absolute top-2 right-2 text-gray-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity" title="Eliminar ejercicio">&times;</button>
+                        <div className="mb-3">
+                          <label className="text-xs font-semibold text-gray-400 uppercase">Nombre del Ejercicio</label>
+                          <input className="input-field mt-1" value={ej.nombre} onChange={(e) => updateEjercicio(idx, 'nombre', e.target.value)} required placeholder="Ej: Press Banca" />
+                        </div>
+                        <div className="grid grid-cols-3 gap-3 mb-3">
+                          <div>
+                            <label className="text-xs font-semibold text-gray-400 uppercase">Series</label>
+                            <input className="input-field mt-1" value={ej.series} onChange={(e) => updateEjercicio(idx, 'series', e.target.value)} required placeholder="Ej: 4" />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-400 uppercase">Reps.</label>
+                            <input className="input-field mt-1" value={ej.repeticiones} onChange={(e) => updateEjercicio(idx, 'repeticiones', e.target.value)} required placeholder="Ej: 10-12" />
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-gray-400 uppercase">Descanso</label>
+                            <input className="input-field mt-1" value={ej.descansos} onChange={(e) => updateEjercicio(idx, 'descansos', e.target.value)} required placeholder="Ej: 90s" />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-gray-400 uppercase">Observaciones</label>
+                          <input className="input-field mt-1" value={ej.observaciones} onChange={(e) => updateEjercicio(idx, 'observaciones', e.target.value)} placeholder="Técnica, cadencia, etc..." />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-700/50">
                 <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancelar</button>
                 <button type="submit" className="btn-primary">{editing ? 'Guardar' : 'Crear'}</button>
               </div>
@@ -300,10 +384,48 @@ export default function Rutinas() {
             )}
 
             <div className="mb-6 flex-grow">
-              <h4 className="text-sm font-semibold text-gray-400 mb-2 uppercase tracking-wider">Contenido / Ejercicios</h4>
-              <div className="bg-surface-900 rounded-lg p-5 text-gray-200 whitespace-pre-wrap font-mono text-sm border border-gray-700">
-                {viewing.contenido || 'No hay contenido definido.'}
-              </div>
+              <h4 className="text-sm font-semibold text-gray-400 mb-3 uppercase tracking-wider">Contenido / Ejercicios</h4>
+              {(() => {
+                if (!viewing.contenido) return <div className="text-gray-500 italic">No hay contenido definido.</div>;
+                try {
+                  const ejercicios = JSON.parse(viewing.contenido);
+                  if (!Array.isArray(ejercicios)) throw new Error('Not an array');
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {ejercicios.map((ej, i) => (
+                        <div key={i} className="bg-surface-800 border border-gray-700/50 rounded-lg p-4 hover:border-primary-500/30 transition-colors">
+                          <h5 className="font-bold text-lg text-primary-400 mb-3">{ej.nombre || 'Ejercicio sin nombre'}</h5>
+                          <div className="grid grid-cols-3 gap-2 mb-3">
+                            <div className="bg-surface-900 rounded p-2 text-center border border-gray-700/30">
+                              <span className="block text-[10px] text-gray-500 uppercase font-bold tracking-wider mb-1">Series</span>
+                              <span className="text-gray-200 font-semibold">{ej.series || '-'}</span>
+                            </div>
+                            <div className="bg-surface-900 rounded p-2 text-center border border-gray-700/30">
+                              <span className="block text-[10px] text-gray-500 uppercase font-bold tracking-wider mb-1">Reps.</span>
+                              <span className="text-gray-200 font-semibold">{ej.repeticiones || '-'}</span>
+                            </div>
+                            <div className="bg-surface-900 rounded p-2 text-center border border-gray-700/30">
+                              <span className="block text-[10px] text-gray-500 uppercase font-bold tracking-wider mb-1">Descanso</span>
+                              <span className="text-gray-200 font-semibold">{ej.descansos || '-'}</span>
+                            </div>
+                          </div>
+                          {ej.observaciones && (
+                            <div className="text-sm text-gray-400 bg-surface-900/50 p-2 rounded border border-gray-700/30">
+                              <strong className="text-gray-500">Obs:</strong> {ej.observaciones}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                } catch (e) {
+                  return (
+                    <div className="bg-surface-900 rounded-lg p-5 text-gray-200 whitespace-pre-wrap font-mono text-sm border border-gray-700">
+                      {viewing.contenido}
+                    </div>
+                  );
+                }
+              })()}
             </div>
 
             <div className="flex justify-between items-center pt-4 border-t border-gray-700/50">
@@ -346,6 +468,18 @@ export default function Rutinas() {
                 </div>
               )}
             </div>
+
+            {showAssignModal.entrenador_id && socios.filter(s => selectedSociosIds.includes(s.id) && !s.profesor_id).length > 0 && (
+              <label className="flex items-center gap-2 text-sm text-gray-300 mb-4 bg-surface-800 p-2 rounded cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  className="rounded border-gray-600 text-primary-500 focus:ring-primary-500 bg-surface-700"
+                  checked={assignProfesor}
+                  onChange={(e) => setAssignProfesor(e.target.checked)}
+                />
+                Asignar este entrenador como <strong>Profesor de Cabecera</strong> a los socios que no tengan uno
+              </label>
+            )}
             
             <div className="flex justify-between items-center pt-2">
               <span className="text-sm text-gray-400">{selectedSociosIds.length} socio(s) seleccionado(s)</span>

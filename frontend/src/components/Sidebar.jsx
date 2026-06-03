@@ -25,7 +25,14 @@ export default function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
-        {navItems.map((item) => (
+        {navItems
+          .filter(item => {
+            if (user?.rol !== 'admin' && ['/pagos', '/entrenadores', '/qr-edificio'].includes(item.to)) {
+              return false;
+            }
+            return true;
+          })
+          .map((item) => (
           <NavLink
             key={item.to}
             to={item.to}

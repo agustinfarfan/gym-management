@@ -45,8 +45,10 @@ class SocioBase(BaseModel):
     fecha_nacimiento: Optional[date] = None
     fecha_inicio: Optional[date] = None
     estado: Optional[str] = "activo"
+    estado_cuenta: Optional[str] = "Al Día"
     plan_id: Optional[int] = None
     sucursal_id: Optional[int] = None
+    profesor_id: Optional[int] = None
 
     @field_validator("nombre", "apellido")
     @classmethod
@@ -84,8 +86,10 @@ class SocioUpdate(BaseModel):
     fecha_nacimiento: Optional[date] = None
     fecha_inicio: Optional[date] = None
     estado: Optional[str] = None
+    estado_cuenta: Optional[str] = None
     plan_id: Optional[int] = None
     sucursal_id: Optional[int] = None
+    profesor_id: Optional[int] = None
 
     @field_validator("nombre", "apellido")
     @classmethod

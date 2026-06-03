@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.schemas.rutina import RutinaCreate, RutinaUpdate, RutinaResponse, AsignarRutinaRequest
-from app.services import rutina_service
+from app.services import rutina_service, socio_service
 from app.utils.dependencies import get_db, get_current_user
 
 router = APIRouter()
@@ -15,6 +15,11 @@ async def asignar_rutina(
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
+    if _current_user.rol == "entrenador":
+        socio = socio_service.obtener_socio(db, rutina.socio_id)
+        if socio and socio.profesor_id != _current_user.id:
+            raise HTTPException(status_code=403, detail="No tienes permiso para modificar las rutinas de este socio.")
+    
     return rutina_service.crear_rutina(db, rutina)
 
 
@@ -43,10 +48,17 @@ async def actualizar_rutina(
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
-    rutina = rutina_service.actualizar_rutina(db, rutina_id, data)
+    rutina = rutina_service.obtener_rutina(db, rutina_id)
     if not rutina:
         raise HTTPException(status_code=404, detail="Rutina no encontrada")
-    return rutina
+        
+    if _current_user.rol == "entrenador":
+        socio = socio_service.obtener_socio(db, rutina.socio_id)
+        if socio and socio.profesor_id != _current_user.id:
+            raise HTTPException(status_code=403, detail="No tienes permiso para modificar las rutinas de este socio.")
+            
+    rutina_updated = rutina_service.actualizar_rutina(db, rutina_id, data)
+    return rutina_updated
 
 
 @router.delete("/{rutina_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -55,9 +67,16 @@ async def eliminar_rutina(
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
-    success = rutina_service.eliminar_rutina(db, rutina_id)
-    if not success:
+    rutina = rutina_service.obtener_rutina(db, rutina_id)
+    if not rutina:
         raise HTTPException(status_code=404, detail="Rutina no encontrada")
+        
+    if _current_user.rol == "entrenador":
+        socio = socio_service.obtener_socio(db, rutina.socio_id)
+        if socio and socio.profesor_id != _current_user.id:
+            raise HTTPException(status_code=403, detail="No tienes permiso para modificar las rutinas de este socio.")
+            
+    success = rutina_service.eliminar_rutina(db, rutina_id)
     return None
 
 
@@ -73,6 +92,11 @@ async def asignar_rutina_multiples(
         raise HTTPException(status_code=404, detail="Rutina plantilla no encontrada")
     
     for s_id in data.socios_ids:
+        if _current_user.rol == "entrenador":
+            socio = socio_service.obtener_socio(db, s_id)
+            if socio and socio.profesor_id != _current_user.id:
+                raise HTTPException(status_code=403, detail="No tienes permiso para asignar rutinas a uno de los socios seleccionados.")
+                
         nueva_rutina_data = RutinaCreate(
             socio_id=s_id,
             entrenador_id=plantilla.entrenador_id,

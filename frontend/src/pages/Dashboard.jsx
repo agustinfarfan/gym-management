@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
+import { useAuth } from '../context/AuthContext';
 
 export default function Dashboard() {
-  const [stats, setStats] = useState({ socios: 0, pagos: 0, entrenadores: 0 });
+  const { user } = useAuth();
+  const [stats, setStats] = useState({ socios: 0, pagos: 0, entrenadores: 0, misAlumnos: 0, plantillas: 0 });
   const [cuotas, setCuotas] = useState([]);
   const [loadingCuotas, setLoadingCuotas] = useState(true);
 
@@ -10,31 +12,65 @@ export default function Dashboard() {
     let intervalId;
     const fetchStats = async () => {
       try {
-        const [sociosRes, pagosRes, adminRes, cuotasRes] = await Promise.all([
-          api.get('/socios/', { params: { t: Date.now() } }),
-          api.get('/pagos/', { params: { t: Date.now() } }),
-          api.get('/admin/', { params: { t: Date.now() } }),
-          api.get('/socios/estado-cuotas', { params: { t: Date.now() } }),
-        ]);
-        const today = new Date();
-        const pagosDelMes = pagosRes.data.filter(p => {
-          if (!p.fecha_pago) return false;
-          // Parse string to date safely handling both date-only and datetime strings
-          const pDate = new Date(p.fecha_pago.includes('T') ? p.fecha_pago : p.fecha_pago + 'T00:00:00');
-          return pDate.getMonth() === today.getMonth() && pDate.getFullYear() === today.getFullYear();
-        });
+        const reqs = [
+          api.get('/socios/', { params: { t: Date.now() } }).catch(() => ({ data: [] })),
+          api.get('/socios/estado-cuotas', { params: { t: Date.now() } }).catch(() => ({ data: [] }))
+        ];
+
+        if (user?.rol === 'admin') {
+          reqs.push(api.get('/pagos/', { params: { t: Date.now() } }).catch(() => ({ data: [] })));
+          reqs.push(api.get('/admin/', { params: { t: Date.now() } }).catch(() => ({ data: [] })));
+        } else {
+          reqs.push(api.get('/rutinas/plantillas', { params: { t: Date.now() } }).catch(() => ({ data: [] })));
+        }
+
+        const responses = await Promise.all(reqs);
+        
+        const sociosData = responses[0].data || [];
+        const cuotasData = responses[1].data || [];
+        
+        let pagosDelMes = [];
+        let entrenadoresActivos = 0;
+        let plantillasCount = 0;
+
+        if (user?.rol === 'admin') {
+          const pagosData = responses[2].data || [];
+          const adminData = responses[3].data || [];
+          
+          const today = new Date();
+          pagosDelMes = pagosData.filter(p => {
+            if (!p.fecha_pago) return false;
+            const pDate = new Date(p.fecha_pago.includes('T') ? p.fecha_pago : p.fecha_pago + 'T00:00:00');
+            return pDate.getMonth() === today.getMonth() && pDate.getFullYear() === today.getFullYear();
+          });
+          entrenadoresActivos = adminData.filter(a => a.activo).length;
+        } else {
+          const plantillasData = responses[2].data || [];
+          plantillasCount = plantillasData.length;
+        }
 
         setStats({
-          socios: sociosRes.data.filter(s => s.estado === 'activo').length,
+          socios: sociosData.filter(s => s.estado === 'activo').length,
           pagos: pagosDelMes.length,
-          entrenadores: adminRes.data.filter(a => a.activo).length,
+          entrenadores: entrenadoresActivos,
+          misAlumnos: sociosData.filter(s => s.profesor_id === user?.id).length,
+          plantillas: plantillasCount,
         });
         
-        // Sort cuotas: vencido first, then por_vencer, then al_dia
-        const sortedCuotas = cuotasRes.data.sort((a, b) => {
-          const order = { vencido: 0, por_vencer: 1, al_dia: 2 };
+        // Sort cuotas: vencido first, then pago_incompleto, then por_vencer, then al_dia
+        let sortedCuotas = cuotasData.sort((a, b) => {
+          const order = { vencido: 0, pago_incompleto: 1, por_vencer: 2, al_dia: 3 };
           return order[a.estado_cuota] - order[b.estado_cuota];
         });
+        
+        if (user?.rol !== 'admin') {
+           // Solo ver estado de cuotas de mis propios alumnos
+           sortedCuotas = sortedCuotas.filter(c => {
+              const s = sociosData.find(socio => socio.id === c.id);
+              return s && s.profesor_id === user?.id;
+           });
+        }
+        
         setCuotas(sortedCuotas);
       } catch (error) {
         console.error('Error fetching dashboard stats:', error);
@@ -52,11 +88,19 @@ export default function Dashboard() {
     return () => clearInterval(intervalId);
   }, []);
 
-  const cards = [
+  const adminCards = [
     { label: 'Socios Activos',  value: stats.socios,       icon: '👥', color: 'from-primary-600 to-primary-400' },
     { label: 'Pagos del Mes', value: stats.pagos,      icon: '💳', color: 'from-emerald-600 to-emerald-400' },
     { label: 'Entrenadores Activos',     value: stats.entrenadores, icon: '🧑‍🏫', color: 'from-amber-600 to-amber-400' },
   ];
+
+  const entrenadorCards = [
+    { label: 'Socios Activos (Gimnasio)',  value: stats.socios,       icon: '👥', color: 'from-primary-600 to-primary-400' },
+    { label: 'Mis Alumnos', value: stats.misAlumnos,      icon: '🏋️', color: 'from-emerald-600 to-emerald-400' },
+    { label: 'Plantillas de Rutinas',     value: stats.plantillas, icon: '📋', color: 'from-amber-600 to-amber-400' },
+  ];
+
+  const cards = user?.rol === 'admin' ? adminCards : entrenadorCards;
 
   const getProgressColor = (pct) => {
     if (pct >= 100) return 'from-emerald-500 to-emerald-400';
@@ -90,7 +134,7 @@ export default function Dashboard() {
       {/* Seguimiento de Cuotas */}
       <div className="mt-8 mb-8 animate-fade-in" style={{ animationDelay: '0.1s' }}>
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-100">Seguimiento de Cuotas (Socios Activos)</h2>
+          <h2 className="text-xl font-bold text-gray-100">{user?.rol === 'admin' ? 'Seguimiento de Cuotas (Socios Activos)' : 'Seguimiento de Cuotas (Mis Alumnos)'}</h2>
         </div>
         <div className="card overflow-hidden p-0 border-gray-700/50">
           <div className="overflow-x-auto">
@@ -119,6 +163,7 @@ export default function Dashboard() {
                         </td>
                         <td className="p-4">
                           {c.estado_cuota === 'al_dia' && <span className="badge-success">Al Día</span>}
+                          {c.estado_cuota === 'pago_incompleto' && <span className="bg-orange-500/20 text-orange-400 text-xs font-bold px-2 py-1 rounded-full border border-orange-500/30">Pago Incompleto</span>}
                           {c.estado_cuota === 'por_vencer' && <span className="badge-warning">Por Vencer</span>}
                           {c.estado_cuota === 'vencido' && <span className="badge-danger">En Deuda</span>}
                         </td>

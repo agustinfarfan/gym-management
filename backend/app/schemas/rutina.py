@@ -19,6 +19,7 @@ class RutinaCreate(RutinaBase):
 
 
 class RutinaUpdate(BaseModel):
+    socio_id: Optional[int] = None
     nombre: Optional[str] = None
     descripcion: Optional[str] = None
     fecha_inicio: Optional[date] = None

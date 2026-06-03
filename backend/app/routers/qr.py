@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.schemas.qr import QREdificioResponse, DespachoResultado
 from app.services import qr_service
-from app.utils.dependencies import get_db, get_current_user
+from app.utils.dependencies import get_db, require_admin_role
 
 router = APIRouter()
 
@@ -33,7 +33,7 @@ MIME_TYPES = {
 @router.get("/", response_model=QREdificioResponse | None)
 async def obtener_qr_vigente(
     db: Session = Depends(get_db),
-    _current_user=Depends(get_current_user),
+    _current_user=Depends(require_admin_role),
 ):
     """Retorna la información del QR vigente, o null si no existe."""
     return qr_service.obtener_qr_vigente(db)
@@ -43,7 +43,7 @@ async def obtener_qr_vigente(
 async def subir_qr(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    _current_user=Depends(require_admin_role),
 ):
     """
     Sube una nueva imagen de QR del edificio.
@@ -80,7 +80,7 @@ async def subir_qr(
         contenido_bytes=contenido,
         nombre_original=file.filename or f"qr{ext}",
         extension=ext,
-        admin_email=current_user.email,
+        admin_email=_current_user.email,
     )
 
     # Despachar correos automáticamente
@@ -92,7 +92,7 @@ async def subir_qr(
 @router.post("/reenviar", response_model=DespachoResultado, status_code=status.HTTP_200_OK)
 async def reenviar_qr(
     db: Session = Depends(get_db),
-    _current_user=Depends(get_current_user),
+    _current_user=Depends(require_admin_role),
 ):
     """
     Reenvía manualmente el QR vigente a todos los socios con cuota al día.
@@ -112,7 +112,7 @@ async def reenviar_qr(
 @router.get("/preview")
 async def preview_qr(
     db: Session = Depends(get_db),
-    _current_user=Depends(get_current_user),
+    _current_user=Depends(require_admin_role),
 ):
     """Devuelve la imagen QR vigente como archivo descargable/visualizable."""
     qr = qr_service.obtener_qr_vigente(db)

@@ -105,6 +105,10 @@ def crear_pago(db: Session, pago_data: PagoCreate) -> Pago:
     db.add(pago)
     db.commit()
     db.refresh(pago)
+    
+    from app.services.socio_service import actualizar_estado_socio
+    actualizar_estado_socio(db, pago_data.socio_id)
+    
     return pago
 
 
@@ -157,8 +161,8 @@ def obtener_cuotas_pendientes(db: Session) -> list[dict]:
             })
 
     # Ordenar: primero los vencidos, luego por monto faltante descendente
-    order = {"vencido": 0, "por_vencer": 1, "al_dia": 2}
-    pendientes.sort(key=lambda x: (order.get(x["estado_cuota"], 3), -x["monto_faltante"]))
+    order = {"vencido": 0, "pago_incompleto": 1, "por_vencer": 2, "al_dia": 3}
+    pendientes.sort(key=lambda x: (order.get(x["estado_cuota"], 4), -x["monto_faltante"]))
 
     return pendientes
 
@@ -175,4 +179,8 @@ def actualizar_pago(db: Session, pago_id: int, data: PagoUpdate) -> Pago | None:
         setattr(pago, key, value)
     db.commit()
     db.refresh(pago)
+    
+    from app.services.socio_service import actualizar_estado_socio
+    actualizar_estado_socio(db, pago.socio_id)
+    
     return pago

@@ -28,10 +28,10 @@ export default function App() {
           >
             <Route index element={<Dashboard />} />
             <Route path="/socios" element={<Socios />} />
-            <Route path="/pagos" element={<Pagos />} />
+            <Route path="/pagos" element={<ProtectedRoute allowedRoles={['admin']}><Pagos /></ProtectedRoute>} />
             <Route path="/rutinas" element={<Rutinas />} />
-            <Route path="/entrenadores" element={<Entrenadores />} />
-            <Route path="/qr-edificio" element={<QREdificio />} />
+            <Route path="/entrenadores" element={<ProtectedRoute allowedRoles={['admin']}><Entrenadores /></ProtectedRoute>} />
+            <Route path="/qr-edificio" element={<ProtectedRoute allowedRoles={['admin']}><QREdificio /></ProtectedRoute>} />
           </Route>
         </Routes>
       </BrowserRouter>

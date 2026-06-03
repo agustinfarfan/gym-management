@@ -6,15 +6,17 @@ import os
 
 from app.config import get_settings
 from app.database import init_db
-from app.routers import socios, pagos, admin, rutinas, auth, qr
+from app.routers import socios, pagos, admin, rutinas, auth, qr, planes, sucursales
+from app.tasks.scheduler import start_scheduler
 
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Inicializa la base de datos al arrancar el servidor."""
+    """Inicializa la base de datos y el scheduler al arrancar el servidor."""
     init_db()
+    start_scheduler()
     # Crear directorio de uploads si no existe
     uploads_dir = os.path.join(os.path.dirname(__file__), "..", "uploads", "qr")
     os.makedirs(uploads_dir, exist_ok=True)

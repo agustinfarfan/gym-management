@@ -1,7 +1,6 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from typing import Optional
-
 from app.schemas.socio import SocioCreate, SocioUpdate, SocioResponse, SocioEstadoCuotasResponse
 from app.services import socio_service
 from app.utils.dependencies import get_db, get_current_user
@@ -26,12 +25,13 @@ async def listar_socios(
     estado: Optional[str] = Query(None, description="Filtrar por estado"),
     sucursal_id: Optional[int] = Query(None, description="Filtrar por sucursal"),
     search: Optional[str] = Query(None, description="Búsqueda por nombre/dni/email"),
+    estado_cuenta: Optional[str] = Query(None, description="Filtrar por estado de cuenta"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
-    return socio_service.obtener_socios(db, estado, sucursal_id, search, skip, limit)
+    return socio_service.obtener_socios(db, estado, sucursal_id, search, estado_cuenta, skip, limit)
 
 
 @router.get("/estado-cuotas", response_model=list[SocioEstadoCuotasResponse])
