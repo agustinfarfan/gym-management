@@ -28,6 +28,7 @@ async def obtener_plantillas(
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
+    # Retornamos solo las plantillas (rutinas sin socio asignado)
     return rutina_service.obtener_plantillas(db)
 
 

@@ -196,8 +196,8 @@ export default function Pagos() {
   };
 
   const badgeCuota = (estado) => {
-    const map = { al_dia: 'badge-success', por_vencer: 'badge-warning', vencido: 'badge-danger', pago_incompleto: 'badge-info bg-orange-500/20 text-orange-400 border border-orange-500/30' };
-    const textMap = { al_dia: 'Al Día', por_vencer: 'Por Vencer', vencido: 'En Deuda', pago_incompleto: 'Pago Incompleto' };
+    const map = { al_dia: 'badge-success', por_vencer: 'badge-warning', vencido: 'badge-danger', pago_incompleto: 'badge-info bg-orange-500/20 text-orange-400 border border-orange-500/30', en_deuda: 'badge-danger bg-red-500/20 text-red-400 border border-red-500/30' };
+    const textMap = { al_dia: 'Al Día', por_vencer: 'Por Vencer', vencido: 'Vencida', pago_incompleto: 'Pago Incompleto', en_deuda: 'En Deuda' };
     return <span className={map[estado] || 'badge-info'}>{textMap[estado] || estado}</span>;
   };
 
@@ -370,11 +370,12 @@ export default function Pagos() {
                       const esVencido = cuota.estado_cuota === 'vencido';
                       const esPorVencer = cuota.estado_cuota === 'por_vencer';
                       const esPagoIncompleto = cuota.estado_cuota === 'pago_incompleto';
+                      const esEnDeuda = cuota.estado_cuota === 'en_deuda';
                       return (
                         <div
                           key={cuota.socio_id}
                           className={`relative overflow-hidden rounded-xl border p-4 transition-all hover:scale-[1.02] hover:shadow-lg ${
-                            esVencido
+                            (esVencido || esEnDeuda)
                               ? 'bg-gradient-to-br from-red-950/40 to-surface-800 border-red-500/30'
                               : esPorVencer
                               ? 'bg-gradient-to-br from-amber-950/40 to-surface-800 border-amber-500/30'
@@ -386,9 +387,9 @@ export default function Pagos() {
                           {/* Estado badge */}
                           <div className="absolute top-3 right-3">
                             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                              esVencido ? 'bg-red-500/20 text-red-400' : esPorVencer ? 'bg-amber-500/20 text-amber-400' : esPagoIncompleto ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'
+                              (esVencido || esEnDeuda) ? 'bg-red-500/20 text-red-400' : esPorVencer ? 'bg-amber-500/20 text-amber-400' : esPagoIncompleto ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'
                             }`}>
-                              {esVencido ? '⚠ En Deuda' : esPorVencer ? '⏰ Por Vencer' : esPagoIncompleto ? '⏳ Pago Incompleto' : 'Pendiente'}
+                              {esVencido ? '⚠ Vencida' : esEnDeuda ? '⚠ En Deuda' : esPorVencer ? '⏰ Por Vencer' : esPagoIncompleto ? '⏳ Pago Incompleto' : 'Pendiente'}
                             </span>
                           </div>
 

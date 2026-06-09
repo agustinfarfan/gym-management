@@ -5,6 +5,7 @@ export default function Rutinas() {
   const [activeTab, setActiveTab] = useState('plantillas');
   const [socios, setSocios] = useState([]);
   const [selectedSocio, setSelectedSocio] = useState('');
+  const [socioSearch, setSocioSearch] = useState('');
   const [rutinas, setRutinas] = useState([]);
   const [plantillas, setPlantillas] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -14,13 +15,13 @@ export default function Rutinas() {
   // Modals state
   const [showModal, setShowModal] = useState(false); // For Creating/Editing
   const [viewing, setViewing] = useState(null); // For viewing details
-  const [showAssignModal, setShowAssignModal] = useState(null); // The plantilla to assign
   
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ nombre: '', descripcion: '', fecha_inicio: '', fecha_fin: '', contenido: '', ejercicios: [] });
   
   // Assign state
-  const [selectedSociosIds, setSelectedSociosIds] = useState([]);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [selectedRutinasIds, setSelectedRutinasIds] = useState([]);
 
   useEffect(() => {
     api.get('/socios/').then((res) => setSocios(res.data)).catch(() => {});
@@ -66,7 +67,7 @@ export default function Rutinas() {
         parsedEjercicios = JSON.parse(r.contenido);
         if (!Array.isArray(parsedEjercicios)) parsedEjercicios = [];
       } catch (e) {
-        parsedEjercicios = [{ nombre: 'Texto Original', series: '', repeticiones: '', descansos: '', observaciones: r.contenido }];
+        parsedEjercicios = [{ nombre: 'Texto Original', series: '', repeticiones: '', descanso: '', observaciones: r.contenido }];
       }
     }
     setForm({
@@ -130,35 +131,38 @@ export default function Rutinas() {
   };
 
   const handleAssign = async () => {
-    if (selectedSociosIds.length === 0) return;
+    if (selectedRutinasIds.length === 0 || !selectedSocio) return;
     try {
-      if (assignProfesor && showAssignModal.entrenador_id) {
-        for (const s_id of selectedSociosIds) {
-          const socio = socios.find(s => s.id === s_id);
-          if (socio && !socio.profesor_id) {
-            await api.put(`/socios/${s_id}`, { profesor_id: showAssignModal.entrenador_id });
-          }
-        }
+      if (assignProfesor) {
+        // En este caso, si asume un profesor, no tenemos un entrenador_id fijo como antes,
+        // porque estamos asignando múltiples rutinas que pueden ser de distintos entrenadores.
+        // Pero podríamos asignar el usuario actual como profesor si es entrenador.
       }
-      await api.post(`/rutinas/${showAssignModal.id}/asignar`, { socios_ids: selectedSociosIds });
-      setShowAssignModal(null);
-      setSelectedSociosIds([]);
-      alert(`Rutina asignada a ${selectedSociosIds.length} socio(s) exitosamente. Se les envió un email con la rutina.`);
+      
+      const promises = selectedRutinasIds.map(rid => 
+        api.post(`/rutinas/${rid}/asignar`, { socios_ids: [selectedSocio] })
+      );
+      await Promise.all(promises);
+      
+      setShowAssignModal(false);
+      setSelectedRutinasIds([]);
+      fetchRutinas(selectedSocio);
+      alert(`Se asignaron ${selectedRutinasIds.length} rutina(s) al socio exitosamente.`);
     } catch {
-      alert('Ocurrió un error al asignar la rutina.');
+      alert('Ocurrió un error al asignar las rutinas.');
     }
   };
 
-  const toggleSocioSelection = (id) => {
-    if (selectedSociosIds.includes(id)) {
-      setSelectedSociosIds(selectedSociosIds.filter((s) => s !== id));
+  const toggleRutinaSelection = (id) => {
+    if (selectedRutinasIds.includes(id)) {
+      setSelectedRutinasIds(selectedRutinasIds.filter((r) => r !== id));
     } else {
-      setSelectedSociosIds([...selectedSociosIds, id]);
+      setSelectedRutinasIds([...selectedRutinasIds, id]);
     }
   };
 
   const addEjercicio = () => {
-    setForm({ ...form, ejercicios: [...form.ejercicios, { nombre: '', series: '', repeticiones: '', descansos: '', observaciones: '' }] });
+    setForm({ ...form, ejercicios: [...form.ejercicios, { nombre: '', series: '', repeticiones: '', descanso: '', observaciones: '' }] });
   };
 
   const updateEjercicio = (index, field, value) => {
@@ -187,11 +191,6 @@ export default function Rutinas() {
       {r.descripcion && <p className="text-gray-400 text-sm mb-3 line-clamp-2">{r.descripcion}</p>}
       <div className="mt-auto pt-4 flex gap-3 flex-wrap">
         <button onClick={() => setViewing(r)} className="btn-secondary py-1.5 px-3 text-sm">Ver Detalle</button>
-        {isPlantilla && (
-          <button onClick={() => { setShowAssignModal(r); setSelectedSociosIds([]); }} className="text-emerald-400 hover:text-emerald-300 text-sm font-medium px-2">
-            Asignar a Socios
-          </button>
-        )}
         <button onClick={() => openEdit(r)} className="text-primary-400 hover:text-primary-300 text-sm font-medium px-2">Editar</button>
         <button onClick={() => handleDelete(r.id, isPlantilla)} className="text-red-400 hover:text-red-300 text-sm font-medium px-2">Eliminar</button>
       </div>
@@ -252,12 +251,65 @@ export default function Rutinas() {
 
           {activeTab === 'asignaciones' && (
             <div className="animate-fade-in">
-              <div className="mb-6">
-                <label className="label">Seleccionar Socio</label>
-                <select className="input-field max-w-md" value={selectedSocio} onChange={(e) => setSelectedSocio(e.target.value)}>
-                  <option value="">— Elegir un socio —</option>
-                  {socios.map((s) => <option key={s.id} value={s.id}>{s.nombre} {s.apellido} — DNI {s.dni}</option>)}
-                </select>
+              <div className="mb-6 max-w-md relative">
+                <label className="label">Buscar y Seleccionar Socio</label>
+                <div className="flex gap-2">
+                  <input 
+                    type="text"
+                    className="input-field w-full"
+                    placeholder="Escribí nombre, apellido, DNI o email..."
+                    value={socioSearch}
+                    onChange={(e) => {
+                      setSocioSearch(e.target.value);
+                      if (selectedSocio) setSelectedSocio('');
+                    }}
+                  />
+                  {selectedSocio && (
+                    <button onClick={() => { setSelectedSocio(''); setSocioSearch(''); setRutinas([]); }} className="text-red-400 hover:bg-red-500/10 px-3 rounded border border-red-500/20 text-sm whitespace-nowrap">
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+                
+                {socioSearch && !selectedSocio && (
+                  <div className="absolute z-10 w-full bg-surface-800 border border-gray-700 mt-1 rounded-lg shadow-xl max-h-60 overflow-y-auto">
+                    {socios
+                      .filter(s => {
+                        const term = socioSearch.toLowerCase();
+                        // Coincidencia desde el principio para simular el prefijo
+                        return (
+                          (s.nombre && s.nombre.toLowerCase().startsWith(term)) ||
+                          (s.apellido && s.apellido.toLowerCase().startsWith(term)) ||
+                          (s.dni && String(s.dni).startsWith(term)) ||
+                          (s.email && s.email.toLowerCase().startsWith(term))
+                        );
+                      })
+                      .map(s => (
+                        <div 
+                          key={s.id} 
+                          className="p-3 hover:bg-surface-700 cursor-pointer border-b border-gray-700/50 last:border-0"
+                          onClick={() => {
+                            setSelectedSocio(s.id);
+                            setSocioSearch(`${s.nombre} ${s.apellido} (DNI: ${s.dni})`);
+                          }}
+                        >
+                          <div className="font-medium text-gray-200">{s.nombre} {s.apellido}</div>
+                          <div className="text-xs text-gray-500">DNI: {s.dni} • {s.email}</div>
+                        </div>
+                      ))}
+                    {socios.filter(s => {
+                        const term = socioSearch.toLowerCase();
+                        return (
+                          (s.nombre && s.nombre.toLowerCase().startsWith(term)) ||
+                          (s.apellido && s.apellido.toLowerCase().startsWith(term)) ||
+                          (s.dni && String(s.dni).startsWith(term)) ||
+                          (s.email && s.email.toLowerCase().startsWith(term))
+                        );
+                      }).length === 0 && (
+                      <div className="p-3 text-sm text-gray-500 text-center">No se encontraron socios con ese texto inicial.</div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {!selectedSocio ? (
@@ -268,15 +320,25 @@ export default function Rutinas() {
                 <div className="card flex items-center justify-center py-12">
                   <div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
                 </div>
-              ) : rutinas.length === 0 ? (
-                <div className="card text-center py-12">
-                  <p className="text-gray-500 text-lg">Este socio no tiene rutinas asignadas.</p>
-                  <p className="text-gray-600 mt-2 text-sm">Ve a la pestaña "Plantillas Base" para asignarle una.</p>
-                </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {rutinas.map(r => renderRoutineCard(r, false))}
-                </div>
+                <>
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-xl font-bold text-gray-200">Rutinas Asignadas</h3>
+                    <button onClick={() => { setShowAssignModal(true); setSelectedRutinasIds([]); }} className="btn-primary text-sm">
+                      + Asignar Rutinas a este Socio
+                    </button>
+                  </div>
+                  {rutinas.length === 0 ? (
+                    <div className="card text-center py-12">
+                      <p className="text-gray-500 text-lg">Este socio no tiene rutinas asignadas.</p>
+                      <p className="text-gray-600 mt-2 text-sm">Hacé clic en el botón superior para asignarle una.</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {rutinas.map(r => renderRoutineCard(r, false))}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -344,7 +406,7 @@ export default function Rutinas() {
                           </div>
                           <div>
                             <label className="text-xs font-semibold text-gray-400 uppercase">Descanso</label>
-                            <input className="input-field mt-1" value={ej.descansos} onChange={(e) => updateEjercicio(idx, 'descansos', e.target.value)} required placeholder="Ej: 90s" />
+                            <input className="input-field mt-1" value={ej.descanso} onChange={(e) => updateEjercicio(idx, 'descanso', e.target.value)} required placeholder="Ej: 90s" />
                           </div>
                         </div>
                         <div>
@@ -406,7 +468,7 @@ export default function Rutinas() {
                             </div>
                             <div className="bg-surface-900 rounded p-2 text-center border border-gray-700/30">
                               <span className="block text-[10px] text-gray-500 uppercase font-bold tracking-wider mb-1">Descanso</span>
-                              <span className="text-gray-200 font-semibold">{ej.descansos || '-'}</span>
+                              <span className="text-gray-200 font-semibold">{ej.descanso || '-'}</span>
                             </div>
                           </div>
                           {ej.observaciones && (
@@ -444,48 +506,40 @@ export default function Rutinas() {
       {/* Assign Modal */}
       {showAssignModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
-          <div className="card w-full max-w-lg p-6 animate-fade-in max-h-[90vh] flex flex-col">
-            <h2 className="text-xl font-bold text-gray-100 mb-2">Asignar Rutina</h2>
-            <p className="text-gray-400 text-sm mb-4">Seleccioná los socios a los que querés asignar la rutina <strong className="text-primary-400">"{showAssignModal.nombre}"</strong>.</p>
+          <div className="card w-full max-w-3xl p-6 animate-fade-in max-h-[90vh] flex flex-col">
+            <h2 className="text-xl font-bold text-gray-100 mb-2">Asignar Rutinas al Socio</h2>
+            <p className="text-gray-400 text-sm mb-4">Seleccioná las rutinas que querés asignarle a este socio.</p>
             
-            <div className="bg-surface-900 border border-gray-700 rounded-lg p-3 overflow-y-auto flex-grow max-h-64 mb-4">
-              {socios.length === 0 ? (
-                <p className="text-center text-gray-500 py-4">No hay socios cargados en el sistema.</p>
+            <div className="bg-surface-900 border border-gray-700 rounded-lg p-4 overflow-y-auto flex-grow max-h-[500px] mb-4">
+              {plantillas.length === 0 ? (
+                <p className="text-center text-gray-500 py-4">No hay rutinas disponibles para asignar.</p>
               ) : (
                 <div className="space-y-2">
-                  {socios.map(s => (
-                    <label key={s.id} className="flex items-center gap-3 p-2 hover:bg-surface-700 rounded cursor-pointer transition-colors">
+                  {plantillas.map(r => {
+                    const alreadyAssigned = rutinas.some(assigned => assigned.nombre === r.nombre);
+                    return (
+                    <label key={r.id} className={`flex items-center gap-3 p-2 rounded transition-colors ${alreadyAssigned ? 'bg-surface-800 opacity-60 cursor-not-allowed' : 'hover:bg-surface-700 cursor-pointer'}`}>
                       <input 
                         type="checkbox" 
-                        className="w-4 h-4 rounded border-gray-600 text-primary-500 focus:ring-primary-500 bg-surface-800"
-                        checked={selectedSociosIds.includes(s.id)}
-                        onChange={() => toggleSocioSelection(s.id)}
+                        className="w-4 h-4 rounded border-gray-600 text-primary-500 focus:ring-primary-500 bg-surface-800 disabled:opacity-50"
+                        checked={selectedRutinasIds.includes(r.id) || alreadyAssigned}
+                        onChange={() => !alreadyAssigned && toggleRutinaSelection(r.id)}
+                        disabled={alreadyAssigned}
                       />
-                      <span className="text-gray-200 font-medium">{s.nombre} {s.apellido}</span>
-                      <span className="text-gray-500 text-xs ml-auto">DNI: {s.dni}</span>
+                      <span className="text-gray-200 font-medium">
+                        {r.nombre} {alreadyAssigned && <span className="text-xs text-primary-400 ml-2">(Ya asignada)</span>}
+                      </span>
                     </label>
-                  ))}
+                  )})}
                 </div>
               )}
             </div>
-
-            {showAssignModal.entrenador_id && socios.filter(s => selectedSociosIds.includes(s.id) && !s.profesor_id).length > 0 && (
-              <label className="flex items-center gap-2 text-sm text-gray-300 mb-4 bg-surface-800 p-2 rounded cursor-pointer">
-                <input 
-                  type="checkbox" 
-                  className="rounded border-gray-600 text-primary-500 focus:ring-primary-500 bg-surface-700"
-                  checked={assignProfesor}
-                  onChange={(e) => setAssignProfesor(e.target.checked)}
-                />
-                Asignar este entrenador como <strong>Profesor de Cabecera</strong> a los socios que no tengan uno
-              </label>
-            )}
             
-            <div className="flex justify-between items-center pt-2">
-              <span className="text-sm text-gray-400">{selectedSociosIds.length} socio(s) seleccionado(s)</span>
+            <div className="flex justify-between items-center pt-2 border-t border-gray-700/50 mt-2">
+              <span className="text-sm text-gray-400">{selectedRutinasIds.length} rutina(s) seleccionada(s)</span>
               <div className="flex gap-3">
-                <button onClick={() => setShowAssignModal(null)} className="btn-secondary">Cancelar</button>
-                <button onClick={handleAssign} disabled={selectedSociosIds.length === 0} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
+                <button onClick={() => setShowAssignModal(false)} className="btn-secondary">Cancelar</button>
+                <button onClick={handleAssign} disabled={selectedRutinasIds.length === 0} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
                   Confirmar Asignación
                 </button>
               </div>

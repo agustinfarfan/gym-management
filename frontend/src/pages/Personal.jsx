@@ -11,6 +11,12 @@ export default function Entrenadores() {
   const [profileAdmin, setProfileAdmin] = useState(null);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [allEspecialidades, setAllEspecialidades] = useState([]);
+
+  const [search, setSearch] = useState('');
+  const [estadoFilter, setEstadoFilter] = useState('');
+  const [rolFilter, setRolFilter] = useState('');
+  const [especialidadFilter, setEspecialidadFilter] = useState('');
 
   const isAdmin = (() => {
     const token = localStorage.getItem('token');
@@ -24,13 +30,26 @@ export default function Entrenadores() {
   const fetchAdmins = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/admin/');
+      const params = {};
+      if (search) params.search = search;
+      if (estadoFilter) params.estado = estadoFilter;
+      if (rolFilter) params.rol = rolFilter;
+      if (especialidadFilter) params.especialidad = especialidadFilter;
+      const res = await api.get('/admin/', { params });
       setAdmins(res.data);
     } catch { /* handle */ }
     setLoading(false);
   };
 
-  useEffect(() => { fetchAdmins(); }, []);
+  const fetchEspecialidades = async () => {
+    try {
+      const res = await api.get('/admin/especialidades');
+      setAllEspecialidades(res.data);
+    } catch { /* handle */ }
+  };
+
+  useEffect(() => { fetchAdmins(); }, [search, estadoFilter, rolFilter, especialidadFilter]);
+  useEffect(() => { fetchEspecialidades(); }, []);
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
   const openEdit = (a) => {
@@ -46,11 +65,17 @@ export default function Entrenadores() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      const payloadToSend = { ...form };
+      if (payloadToSend.rol === 'admin') {
+        payloadToSend.legajo = '';
+        payloadToSend.especialidades = '';
+      }
+
       if (editing) {
-        const { password, ...payload } = form;
+        const { password, ...payload } = payloadToSend;
         await api.put(`/admin/${editing.id}`, payload);
       } else {
-        await api.post('/admin/', form);
+        await api.post('/admin/', payloadToSend);
       }
       setShowModal(false);
       fetchAdmins();
@@ -71,7 +96,7 @@ export default function Entrenadores() {
     { key: 'legajo', label: 'Legajo' },
     { key: 'especialidades', label: 'Especialidades', render: (r) => (r.especialidades && r.especialidades.length > 20 ? r.especialidades.substring(0, 20) + '...' : r.especialidades) },
     { key: 'rol', label: 'Rol', render: (r) => (
-      <span className={r.rol === 'admin' ? 'badge-info' : 'badge-success'}>{r.rol}</span>
+      <span className={r.rol === 'administrador' || r.rol === 'admin' ? 'badge-info' : 'badge-success'}>{r.rol}</span>
     )},
     { key: 'activo', label: 'Estado', render: (r) => (
       <span className={r.activo ? 'badge-success' : 'badge-danger'}>{r.activo ? 'Activo' : 'Inactivo'}</span>
@@ -83,19 +108,82 @@ export default function Entrenadores() {
       <div className="animate-fade-in">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-100">Profesores / Staff</h1>
+          <h1 className="text-3xl font-bold text-gray-100">Personal</h1>
           <p className="text-gray-500 mt-1">Gestión de profesores, entrenadores y administradores</p>
         </div>
         {isAdmin && <button onClick={openCreate} className="btn-primary">+ Nuevo Miembro</button>}
       </div>
 
-      <DataTable
-        columns={columns} data={admins} loading={loading}
-        emptyMsg="No se encontraron entrenadores"
-        actions={(row) => (
-          <button onClick={() => setProfileAdmin(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
+      {/* Filters */}
+      <div className="mb-6 flex flex-wrap gap-4 items-center">
+        <input
+          type="text" placeholder="Buscar por nombre, DNI o email..."
+          value={search} onChange={(e) => setSearch(e.target.value)}
+          className="input-field max-w-md flex-grow"
+        />
+        <select 
+          className="input-field max-w-[200px]"
+          value={estadoFilter}
+          onChange={(e) => setEstadoFilter(e.target.value)}
+        >
+          <option value="">Todos los Estados</option>
+          <option value="activo">Activo</option>
+          <option value="inactivo">Inactivo</option>
+        </select>
+        <select 
+          className="input-field max-w-[200px]"
+          value={rolFilter}
+          onChange={(e) => setRolFilter(e.target.value)}
+        >
+          <option value="">Todos los Roles</option>
+          <option value="entrenador">Entrenador</option>
+          <option value="admin">Administrador</option>
+        </select>
+        <select 
+          className="input-field max-w-[200px]"
+          value={especialidadFilter}
+          onChange={(e) => setEspecialidadFilter(e.target.value)}
+        >
+          <option value="">Todas las Especialidades</option>
+          {allEspecialidades.map(esp => (
+            <option key={esp} value={esp}>{esp}</option>
+          ))}
+        </select>
+        {(search || estadoFilter || rolFilter || especialidadFilter) && (
+          <button 
+            onClick={() => { setSearch(''); setEstadoFilter(''); setRolFilter(''); setEspecialidadFilter(''); }}
+            className="text-red-400 hover:bg-red-500/10 px-3 py-2 rounded border border-red-500/20 text-sm whitespace-nowrap transition-colors"
+          >
+            Limpiar Filtros
+          </button>
         )}
-      />
+      </div>
+
+      {rolFilter !== 'admin' && (
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold text-gray-200 mb-4 border-b border-gray-700 pb-2">Entrenadores</h2>
+          <DataTable
+            columns={columns} data={admins.filter(a => a.rol === 'entrenador')} loading={loading}
+            emptyMsg="No se encontraron entrenadores"
+            actions={(row) => (
+              <button onClick={() => setProfileAdmin(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
+            )}
+          />
+        </div>
+      )}
+
+      {rolFilter !== 'entrenador' && (
+        <div>
+          <h2 className="text-xl font-semibold text-gray-200 mb-4 border-b border-gray-700 pb-2">Administradores</h2>
+          <DataTable
+            columns={columns} data={admins.filter(a => a.rol === 'administrador' || a.rol === 'admin')} loading={loading}
+            emptyMsg="No se encontraron administradores"
+            actions={(row) => (
+              <button onClick={() => setProfileAdmin(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
+            )}
+          />
+        </div>
+      )}
 
       </div>
 
@@ -111,7 +199,7 @@ export default function Entrenadores() {
                 <div className="flex items-center gap-3 mt-2">
                   <span className="text-gray-400 text-sm">ID: {profileAdmin.id}</span>
                   <span className={profileAdmin.activo ? 'badge-success' : 'badge-danger'}>{profileAdmin.activo ? 'Activo' : 'Inactivo'}</span>
-                  <span className={profileAdmin.rol === 'admin' ? 'badge-info' : 'badge-success'}>{profileAdmin.rol}</span>
+                  <span className={profileAdmin.rol === 'administrador' || profileAdmin.rol === 'admin' ? 'badge-info' : 'badge-success'}>{profileAdmin.rol}</span>
                 </div>
               </div>
               <button onClick={() => setProfileAdmin(null)} className="text-gray-400 hover:text-white">&times;</button>
@@ -182,16 +270,18 @@ export default function Entrenadores() {
                   <input className="input-field" value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="label">Legajo</label>
-                  <input className="input-field" value={form.legajo} onChange={(e) => setForm({ ...form, legajo: e.target.value })} placeholder="Ej: PROF-001" />
+              {form.rol !== 'admin' && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="label">Legajo</label>
+                    <input className="input-field" value={form.legajo} onChange={(e) => setForm({ ...form, legajo: e.target.value })} placeholder="Ej: PROF-001" />
+                  </div>
+                  <div>
+                    <label className="label">Especialidades</label>
+                    <input className="input-field" value={form.especialidades} onChange={(e) => setForm({ ...form, especialidades: e.target.value })} placeholder="Ej: Musculación, Yoga" />
+                  </div>
                 </div>
-                <div>
-                  <label className="label">Especialidades</label>
-                  <input className="input-field" value={form.especialidades} onChange={(e) => setForm({ ...form, especialidades: e.target.value })} placeholder="Ej: Musculación, Yoga" />
-                </div>
-              </div>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="label">Rol</label>

@@ -7,8 +7,10 @@ import Dashboard from './pages/Dashboard';
 import Socios from './pages/Socios';
 import Pagos from './pages/Pagos';
 import Rutinas from './pages/Rutinas';
-import Entrenadores from './pages/Entrenadores';
+import Personal from './pages/Personal';
 import QREdificio from './pages/QREdificio';
+import Migracion from './pages/Migracion';
+import Configuracion from './pages/Configuracion';
 
 export default function App() {
   return (
@@ -30,8 +32,10 @@ export default function App() {
             <Route path="/socios" element={<Socios />} />
             <Route path="/pagos" element={<ProtectedRoute allowedRoles={['admin']}><Pagos /></ProtectedRoute>} />
             <Route path="/rutinas" element={<Rutinas />} />
-            <Route path="/entrenadores" element={<ProtectedRoute allowedRoles={['admin']}><Entrenadores /></ProtectedRoute>} />
+            <Route path="/personal" element={<ProtectedRoute allowedRoles={['admin']}><Personal /></ProtectedRoute>} />
             <Route path="/qr-edificio" element={<ProtectedRoute allowedRoles={['admin']}><QREdificio /></ProtectedRoute>} />
+            <Route path="/migracion" element={<ProtectedRoute allowedRoles={['admin']}><Migracion /></ProtectedRoute>} />
+            <Route path="/configuracion" element={<Configuracion />} />
           </Route>
         </Routes>
       </BrowserRouter>

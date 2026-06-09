@@ -20,15 +20,48 @@ def obtener_admins(
     db: Session,
     sucursal_id: Optional[int] = None,
     rol: Optional[str] = None,
+    search: Optional[str] = None,
+    estado: Optional[str] = None,
+    especialidad: Optional[str] = None,
     skip: int = 0,
     limit: int = 100,
 ) -> list[Administrador]:
-    query = db.query(Administrador).filter(Administrador.activo == True)  # noqa: E712
+    query = db.query(Administrador)
+    
+    if estado == "activo":
+        query = query.filter(Administrador.activo == True)
+    elif estado == "inactivo":
+        query = query.filter(Administrador.activo == False)
+        
     if sucursal_id:
         query = query.filter(Administrador.sucursal_id == sucursal_id)
     if rol:
         query = query.filter(Administrador.rol == rol)
+    if especialidad:
+        query = query.filter(Administrador.especialidades.ilike(f"%{especialidad}%"))
+    if search:
+        from sqlalchemy import or_
+        query = query.filter(
+            or_(
+                Administrador.nombre.ilike(f"{search}%"),
+                Administrador.apellido.ilike(f"{search}%"),
+                Administrador.dni.ilike(f"{search}%"),
+                Administrador.email.ilike(f"{search}%"),
+            )
+        )
     return query.order_by(Administrador.id).offset(skip).limit(limit).all()
+
+
+def obtener_especialidades(db: Session) -> list[str]:
+    records = db.query(Administrador.especialidades).filter(Administrador.especialidades.isnot(None)).all()
+    especialidades_set = set()
+    for (especialidades_str,) in records:
+        if especialidades_str:
+            parts = [p.strip() for p in especialidades_str.split(',')]
+            for p in parts:
+                if p:
+                    especialidades_set.add(p)
+    return sorted(list(especialidades_set))
 
 
 def obtener_admin(db: Session, admin_id: int) -> Administrador | None:

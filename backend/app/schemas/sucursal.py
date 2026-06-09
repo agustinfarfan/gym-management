@@ -6,7 +6,7 @@ class SucursalBase(BaseModel):
     nombre: str
     direccion: Optional[str] = None
     telefono: Optional[str] = None
-    activo: Optional[bool] = True
+    activo: Optional[bool] = None
 
 class SucursalResponse(SucursalBase):
     id: int

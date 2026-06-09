@@ -6,6 +6,7 @@ class Plan(Base):
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     nombre = Column(String(100), nullable=False)
-    meses = Column(Integer, nullable=False, default=1)
+    meses = Column(Integer, nullable=False)
     precio = Column(Float, nullable=False)
-    estado = Column(String(20), default="activo")
+    estado = Column(String(20))
+

@@ -12,7 +12,7 @@ class Pago(Base):
     monto = Column(Numeric(10, 2), nullable=False)
     fecha_pago = Column(DateTime, server_default=func.now())
     fecha_vencimiento = Column(Date)
-    estado = Column(String(20), default="pendiente")  # pendiente | confirmado | rechazado
+    estado = Column(String(20))  # pendiente | confirmado | rechazado
     metodo_pago = Column(String(30))  # efectivo | transferencia | tarjeta
     observaciones = Column(Text)
     sucursal_id = Column(Integer, ForeignKey("sucursales.id"), nullable=True)
@@ -21,3 +21,4 @@ class Pago(Base):
 
     # Relationships
     socio = relationship("Socio", back_populates="pagos")
+

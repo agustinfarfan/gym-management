@@ -10,5 +10,6 @@ class Sucursal(Base):
     nombre = Column(String(100), nullable=False)
     direccion = Column(String(255))
     telefono = Column(String(20))
-    activo = Column(Boolean, default=True)
+    activo = Column(Boolean)
     created_at = Column(DateTime, server_default=func.now())
+

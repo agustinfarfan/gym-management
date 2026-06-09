@@ -13,6 +13,7 @@ const estadoCuentaBadge = (estado) => {
   if (e === 'por vencer' || e === 'por_vencer') return <span className="badge-warning">Por Vencer</span>;
   if (e === 'vencida' || e === 'vencido') return <span className="badge-danger">Vencida</span>;
   if (e === 'pago incompleto' || e === 'pago_incompleto') return <span className="badge-info bg-orange-500/20 text-orange-400 border border-orange-500/30">Pago Incompleto</span>;
+  if (e === 'en deuda' || e === 'en_deuda') return <span className="badge-danger bg-red-500/20 text-red-400 border border-red-500/30">En Deuda</span>;
   return <span className="badge-info">{estado || 'N/A'}</span>;
 };
 
@@ -30,6 +31,8 @@ export default function Socios() {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
   const [estadoCuentaFilter, setEstadoCuentaFilter] = useState('');
+  const [estadoFilter, setEstadoFilter] = useState('');
+  const [sucursalFilter, setSucursalFilter] = useState('');
 
   const fetchSocios = async () => {
     setLoading(true);
@@ -37,6 +40,8 @@ export default function Socios() {
       const params = {};
       if (search) params.search = search;
       if (estadoCuentaFilter) params.estado_cuenta = estadoCuentaFilter;
+      if (estadoFilter) params.estado = estadoFilter;
+      if (sucursalFilter) params.sucursal_id = sucursalFilter;
       const res = await api.get('/socios/', { params });
       setSocios(res.data);
     } catch { /* handle */ }
@@ -64,7 +69,7 @@ export default function Socios() {
     } catch { /* handle */ }
   };
 
-  useEffect(() => { fetchSocios(); }, [search, estadoCuentaFilter]);
+  useEffect(() => { fetchSocios(); }, [search, estadoCuentaFilter, estadoFilter, sucursalFilter]);
   useEffect(() => { fetchPlanes(); fetchSucursales(); fetchEntrenadores(); }, []);
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setError(null); setShowModal(true); };
@@ -295,7 +300,7 @@ export default function Socios() {
       </div>
 
       {/* Filters */}
-      <div className="mb-6 flex gap-4">
+      <div className="mb-6 flex flex-wrap gap-4 items-center">
         <input
           type="text" placeholder="Buscar por nombre, DNI o email..."
           value={search} onChange={(e) => setSearch(e.target.value)}
@@ -311,7 +316,34 @@ export default function Socios() {
           <option value="Por vencer">Por Vencer</option>
           <option value="Pago Incompleto">Pago Incompleto</option>
           <option value="Vencida">Vencida</option>
+          <option value="En Deuda">En Deuda</option>
         </select>
+        <select 
+          className="input-field max-w-[200px]"
+          value={estadoFilter}
+          onChange={(e) => setEstadoFilter(e.target.value)}
+        >
+          <option value="">Todos (Estado Socio)</option>
+          <option value="activo">Activo</option>
+          <option value="inactivo">Inactivo</option>
+          <option value="suspendido">Suspendido</option>
+        </select>
+        <select 
+          className="input-field max-w-[200px]"
+          value={sucursalFilter}
+          onChange={(e) => setSucursalFilter(e.target.value)}
+        >
+          <option value="">Todas las Sucursales</option>
+          {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+        </select>
+        {(search || estadoCuentaFilter || estadoFilter || sucursalFilter) && (
+          <button 
+            onClick={() => { setSearch(''); setEstadoCuentaFilter(''); setEstadoFilter(''); setSucursalFilter(''); }}
+            className="text-red-400 hover:bg-red-500/10 px-3 py-2 rounded border border-red-500/20 text-sm whitespace-nowrap transition-colors"
+          >
+            Limpiar Filtros
+          </button>
+        )}
       </div>
 
       <DataTable

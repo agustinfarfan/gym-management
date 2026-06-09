@@ -44,8 +44,8 @@ class SocioBase(BaseModel):
     dni: str
     fecha_nacimiento: Optional[date] = None
     fecha_inicio: Optional[date] = None
-    estado: Optional[str] = "activo"
-    estado_cuenta: Optional[str] = "Al Día"
+    estado: Optional[str] = None
+    estado_cuenta: Optional[str] = None
     plan_id: Optional[int] = None
     sucursal_id: Optional[int] = None
     profesor_id: Optional[int] = None
@@ -74,7 +74,7 @@ class SocioBase(BaseModel):
 class SocioCreate(SocioBase):
     """Schema para POST /socios — incluye pago inicial opcional"""
     monto_pago_inicial: Optional[float] = None
-    metodo_pago: Optional[str] = "efectivo"
+    metodo_pago: Optional[str] = None
 
 
 class SocioUpdate(BaseModel):

@@ -22,12 +22,23 @@ async def crear_admin(
 async def listar_admins(
     sucursal_id: Optional[int] = Query(None),
     rol: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    estado: Optional[str] = Query(None),
+    especialidad: Optional[str] = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
-    return admin_service.obtener_admins(db, sucursal_id, rol, skip, limit)
+    return admin_service.obtener_admins(db, sucursal_id, rol, search, estado, especialidad, skip, limit)
+
+
+@router.get("/especialidades", response_model=list[str])
+async def listar_especialidades(
+    db: Session = Depends(get_db),
+    _current_user=Depends(get_current_user),
+):
+    return admin_service.obtener_especialidades(db)
 
 
 @router.put("/{admin_id}", response_model=AdminResponse)

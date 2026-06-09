@@ -16,8 +16,8 @@ class Socio(Base):
     fecha_nacimiento = Column(Date)
     fecha_inicio = Column(Date, nullable=True)  # Added for billing start date
     fecha_alta = Column(DateTime, server_default=func.now())
-    estado = Column(String(20), default="activo")  # activo | inactivo | suspendido
-    estado_cuenta = Column(String(20), default="Al Día")
+    estado = Column(String(20), nullable=True)  # activo | inactivo | suspendido
+    estado_cuenta = Column(String(20), nullable=True)
     plan_id = Column(Integer, ForeignKey("planes.id"), nullable=True)
     sucursal_id = Column(Integer, ForeignKey("sucursales.id"), nullable=True)
     profesor_id = Column(Integer, ForeignKey("administradores.id"), nullable=True)
@@ -30,3 +30,4 @@ class Socio(Base):
     rutinas = relationship("Rutina", back_populates="socio", lazy="select", cascade="all, delete-orphan")
     historial_cuenta = relationship("HistorialEstadoCuenta", back_populates="socio", lazy="select", cascade="all, delete-orphan")
     profesor = relationship("Administrador", lazy="select")
+

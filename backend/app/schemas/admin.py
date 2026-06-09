@@ -9,10 +9,10 @@ class AdminBase(BaseModel):
     email: EmailStr
     telefono: Optional[str] = None
     dni: Optional[str] = None
-    rol: Optional[str] = "entrenador"
     legajo: Optional[str] = None
     especialidades: Optional[str] = None
-    activo: Optional[bool] = True
+    rol: Optional[str] = None
+    activo: Optional[bool] = None
     sucursal_id: Optional[int] = None
 
 
@@ -26,9 +26,9 @@ class AdminUpdate(BaseModel):
     apellido: Optional[str] = None
     email: Optional[EmailStr] = None
     telefono: Optional[str] = None
-    rol: Optional[str] = None
     legajo: Optional[str] = None
     especialidades: Optional[str] = None
+    rol: Optional[str] = None
     activo: Optional[bool] = None
     sucursal_id: Optional[int] = None
 
@@ -40,3 +40,4 @@ class AdminResponse(AdminBase):
     updated_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+

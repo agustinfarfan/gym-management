@@ -57,10 +57,12 @@ export default function Dashboard() {
           plantillas: plantillasCount,
         });
         
-        // Sort cuotas: vencido first, then pago_incompleto, then por_vencer, then al_dia
+        // Sort cuotas: en_deuda first, then vencido, then pago_incompleto, then por_vencer, then al_dia
         let sortedCuotas = cuotasData.sort((a, b) => {
-          const order = { vencido: 0, pago_incompleto: 1, por_vencer: 2, al_dia: 3 };
-          return order[a.estado_cuota] - order[b.estado_cuota];
+          const order = { en_deuda: 0, vencido: 1, pago_incompleto: 2, por_vencer: 3, al_dia: 4 };
+          const aOrder = order[a.estado_cuota] !== undefined ? order[a.estado_cuota] : 99;
+          const bOrder = order[b.estado_cuota] !== undefined ? order[b.estado_cuota] : 99;
+          return aOrder - bOrder;
         });
         
         if (user?.rol !== 'admin') {
@@ -91,7 +93,7 @@ export default function Dashboard() {
   const adminCards = [
     { label: 'Socios Activos',  value: stats.socios,       icon: '👥', color: 'from-primary-600 to-primary-400' },
     { label: 'Pagos del Mes', value: stats.pagos,      icon: '💳', color: 'from-emerald-600 to-emerald-400' },
-    { label: 'Entrenadores Activos',     value: stats.entrenadores, icon: '🧑‍🏫', color: 'from-amber-600 to-amber-400' },
+    { label: 'Personal Activo',     value: stats.entrenadores, icon: '🧑‍💼', color: 'from-amber-600 to-amber-400' },
   ];
 
   const entrenadorCards = [
@@ -165,7 +167,8 @@ export default function Dashboard() {
                           {c.estado_cuota === 'al_dia' && <span className="badge-success">Al Día</span>}
                           {c.estado_cuota === 'pago_incompleto' && <span className="bg-orange-500/20 text-orange-400 text-xs font-bold px-2 py-1 rounded-full border border-orange-500/30">Pago Incompleto</span>}
                           {c.estado_cuota === 'por_vencer' && <span className="badge-warning">Por Vencer</span>}
-                          {c.estado_cuota === 'vencido' && <span className="badge-danger">En Deuda</span>}
+                          {c.estado_cuota === 'vencido' && <span className="badge-danger">Vencida</span>}
+                          {c.estado_cuota === 'en_deuda' && <span className="badge-danger bg-red-500/20 text-red-400 border border-red-500/30">En Deuda</span>}
                         </td>
                         <td className="p-4">
                           {c.plan_precio > 0 ? (

@@ -1,5 +1,4 @@
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey
-from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
 
@@ -14,13 +13,11 @@ class Administrador(Base):
     password_hash = Column(String(255), nullable=False)
     telefono = Column(String(20))
     dni = Column(String(15), unique=True)
-    rol = Column(String(20), default="entrenador")  # admin | entrenador
     legajo = Column(String(50), nullable=True)
     especialidades = Column(String(255), nullable=True)
+    rol = Column(String(20))  # administrador | entrenador
     sucursal_id = Column(Integer, ForeignKey("sucursales.id"), nullable=True)
-    activo = Column(Boolean, default=True)
+    activo = Column(Boolean)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
-    # Relationships
-    rutinas = relationship("Rutina", back_populates="entrenador", lazy="select")

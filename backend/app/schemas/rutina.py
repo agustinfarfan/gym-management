@@ -31,7 +31,7 @@ class RutinaUpdate(BaseModel):
 
 class RutinaResponse(RutinaBase):
     id: int
-    estado: str
+    estado: Optional[str] = "activa"
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 

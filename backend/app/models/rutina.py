@@ -14,11 +14,12 @@ class Rutina(Base):
     descripcion = Column(Text)
     fecha_inicio = Column(Date)
     fecha_fin = Column(Date)
-    estado = Column(String(20), default="activa")  # activa | completada | cancelada
+    estado = Column(String(20))  # activa | completada | cancelada
     contenido = Column(Text)  # JSON string con detalle de ejercicios
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     # Relationships
     socio = relationship("Socio", back_populates="rutinas")
-    entrenador = relationship("Administrador", back_populates="rutinas")
+    entrenador = relationship("Administrador")
+

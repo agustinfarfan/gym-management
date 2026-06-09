@@ -5,7 +5,7 @@ class PlanBase(BaseModel):
     nombre: str
     meses: int
     precio: float
-    estado: Optional[str] = "activo"
+    estado: Optional[str] = None
 
 class PlanCreate(PlanBase):
     pass

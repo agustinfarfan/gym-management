@@ -94,6 +94,11 @@ def crear_socio(db: Session, socio_data: SocioCreate) -> Socio:
 
     db.commit()
     db.refresh(socio)
+    
+    # Actualizar estado_cuenta inmediatamente
+    actualizar_estado_socio(db, socio.id)
+    db.refresh(socio)
+    
     return socio
 
 
@@ -116,10 +121,10 @@ def obtener_socios(
     if search:
         query = query.filter(
             or_(
-                Socio.nombre.ilike(f"%{search}%"),
-                Socio.apellido.ilike(f"%{search}%"),
-                Socio.dni.ilike(f"%{search}%"),
-                Socio.email.ilike(f"%{search}%"),
+                Socio.nombre.ilike(f"{search}%"),
+                Socio.apellido.ilike(f"{search}%"),
+                Socio.dni.ilike(f"{search}%"),
+                Socio.email.ilike(f"{search}%"),
             )
         )
     return query.order_by(Socio.id).offset(skip).limit(limit).all()
@@ -143,7 +148,11 @@ def actualizar_socio(db: Session, socio_id: int, data: SocioUpdate) -> Socio | N
     for key, value in data.model_dump(exclude_unset=True).items():
         setattr(socio, key, value)
     db.commit()
+    
+    # Actualizar estado_cuenta por si cambiaron fechas o planes
+    actualizar_estado_socio(db, socio.id)
     db.refresh(socio)
+    
     return socio
 
 
@@ -176,7 +185,7 @@ def obtener_estado_cuotas(db: Session, socio_id: Optional[int] = None) -> list[d
     Retorna estado de cuotas con información de plan, monto pagado, faltante
     y porcentaje para la barra de progreso.
     """
-    query = db.query(Socio).filter(Socio.estado.in_(["activo", "inactivo"]))
+    query = db.query(Socio).filter(Socio.estado.in_(["activo", "inactivo", "suspendido"]))
     if socio_id:
         query = query.filter(Socio.id == socio_id)
     socios = query.all()
@@ -240,18 +249,18 @@ def obtener_estado_cuotas(db: Session, socio_id: Optional[int] = None) -> list[d
         # Determinar estado de cuota
         estado_cuota = "vencido"
         if fecha_venc:
-            if monto_faltante > 0 and plan_precio > 0:
-                # Tiene deuda pendiente
+            if monto_faltante > 0:
+                if fecha_venc >= hoy:
+                    estado_cuota = "pago_incompleto"
+                else:
+                    estado_cuota = "en_deuda"
+            else: # monto_faltante <= 0
                 if fecha_venc < hoy:
                     estado_cuota = "vencido"
+                elif hoy <= fecha_venc <= limite_por_vencer:
+                    estado_cuota = "por_vencer"
                 else:
-                    estado_cuota = "pago_incompleto" if monto_pagado > 0 else "por_vencer"
-            elif fecha_venc < hoy:
-                estado_cuota = "vencido"
-            elif hoy <= fecha_venc <= limite_por_vencer:
-                estado_cuota = "por_vencer"
-            else:
-                estado_cuota = "al_dia"
+                    estado_cuota = "al_dia"
         
         resultados.append({
             "id": s.id,
@@ -282,12 +291,13 @@ def sincronizar_estados_y_notificar(db: Session):
         "vencido": "Vencida",
         "pago_incompleto": "Pago Incompleto",
         "por_vencer": "Por vencer",
-        "al_dia": "Al día"
+        "al_dia": "Al día",
+        "en_deuda": "En Deuda"
     }
 
     socios_dict = { s["id"]: s for s in estados_data }
 
-    socios = db.query(Socio).filter(Socio.estado.in_(["activo", "inactivo"])).all()
+    socios = db.query(Socio).filter(Socio.estado.in_(["activo", "inactivo", "suspendido"])).all()
     for socio in socios:
         info = socios_dict.get(socio.id)
         if not info:
@@ -295,8 +305,12 @@ def sincronizar_estados_y_notificar(db: Session):
             
         nuevo_estado = map_estado.get(info["estado_cuota"], "Al día")
         
-        # Sincronizar estado general (Inactivo si está vencida, Activo si regulariza)
-        nuevo_estado_general = "inactivo" if nuevo_estado == "Vencida" else "activo"
+        # Sincronizar estado general (Inactivo si está vencida o en deuda, Activo si regulariza)
+        # Si es suspendido, no se cambia automáticamente
+        if socio.estado == "suspendido":
+            nuevo_estado_general = "suspendido"
+        else:
+            nuevo_estado_general = "inactivo" if nuevo_estado in ["Vencida", "En Deuda"] else "activo"
         
         if socio.estado_cuenta != nuevo_estado or socio.estado != nuevo_estado_general:
             socio.estado_cuenta = nuevo_estado
@@ -325,7 +339,8 @@ def actualizar_estado_socio(db: Session, socio_id: int):
         "vencido": "Vencida",
         "pago_incompleto": "Pago Incompleto",
         "por_vencer": "Por vencer",
-        "al_dia": "Al día"
+        "al_dia": "Al día",
+        "en_deuda": "En Deuda"
     }
 
     socio = db.query(Socio).filter(Socio.id == socio_id).first()
@@ -333,7 +348,11 @@ def actualizar_estado_socio(db: Session, socio_id: int):
         return
 
     nuevo_estado = map_estado.get(info["estado_cuota"], "Al día")
-    nuevo_estado_general = "inactivo" if nuevo_estado == "Vencida" else "activo"
+    
+    if socio.estado == "suspendido":
+        nuevo_estado_general = "suspendido"
+    else:
+        nuevo_estado_general = "inactivo" if nuevo_estado in ["Vencida", "En Deuda"] else "activo"
 
     if socio.estado_cuenta != nuevo_estado or socio.estado != nuevo_estado_general:
         socio.estado_cuenta = nuevo_estado

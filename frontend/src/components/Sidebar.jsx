@@ -6,8 +6,10 @@ const navItems = [
   { to: '/socios',       label: 'Socios',        icon: '👥' },
   { to: '/pagos',        label: 'Pagos',         icon: '💳' },
   { to: '/rutinas',      label: 'Rutinas',       icon: '🏋️' },
-  { to: '/entrenadores', label: 'Entrenadores',  icon: '🧑‍🏫' },
+  { to: '/personal',     label: 'Personal',      icon: '🧑‍🏫' },
   { to: '/qr-edificio',  label: 'QR Edificio',   icon: '📲' },
+  { to: '/migracion',    label: 'Migración',     icon: '📂' },
+  { to: '/configuracion',label: 'Configuración', icon: '⚙️' },
 ];
 
 export default function Sidebar() {
@@ -27,7 +29,7 @@ export default function Sidebar() {
       <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
         {navItems
           .filter(item => {
-            if (user?.rol !== 'admin' && ['/pagos', '/entrenadores', '/qr-edificio'].includes(item.to)) {
+            if (user?.rol !== 'admin' && ['/pagos', '/personal', '/qr-edificio', '/migracion'].includes(item.to)) {
               return false;
             }
             return true;

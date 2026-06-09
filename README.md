@@ -110,3 +110,33 @@ Las pruebas del frontend utilizan Vitest y React Testing Library sobre un entorn
 Con el backend corriendo, visitá:
 - **Swagger UI:** http://localhost:8000/docs
 - **ReDoc:** http://localhost:8000/redoc
+
+## 📦 Migración e Importación Masiva de Datos
+
+El sistema cuenta con un módulo de importación masiva que permite la carga inicial de datos o la migración desde sistemas heredados. Un administrador puede subir un archivo Excel (`.xls`, `.xlsx`) o CSV desde la sección **Migración** del menú lateral.
+
+El módulo analiza el archivo basándose en el nombre de la hoja o las columnas presentes y lo procesa asegurando la **transaccionalidad** (si falla una fila, se revierte todo).
+
+### Estructura de Exportación/Importación
+
+Para que el mapeo automático funcione correctamente, los archivos Excel deben exportarse o estructurarse siguiendo los nombres de columna especificados a continuación (sin distinción de mayúsculas/minúsculas).
+
+#### 1. Socios
+Si el archivo contiene las columnas `email` y `dni` (pero no `monto`), se procesará como Socio.
+- **Obligatorias:** `nombre`, `apellido`, `email`, `dni`.
+- **Opcionales:** `telefono`, `fecha_nacimiento` (DD/MM/YYYY), `fecha_inicio`, `estado` (activo, inactivo), `estado_cuenta` (Al Día, Deudor).
+
+#### 2. Entrenadores / Administradores
+Si el archivo tiene las columnas `rol` y `especialidades` o la hoja se llama "Entrenadores".
+- **Obligatorias:** `nombre`, `apellido`, `email`.
+- **Opcionales:** `password` (Por defecto: 123456), `dni`, `telefono`, `rol` (entrenador, admin), `legajo`, `especialidades`, `activo` (TRUE/FALSE).
+
+#### 3. Pagos
+Si la hoja contiene `monto` y `socio_dni` o se llama "Pagos".
+- **Obligatorias:** `monto`, `socio_dni` (Relación: El DNI debe existir en el sistema).
+- **Opcionales:** `fecha_pago`, `fecha_vencimiento`, `metodo_pago` (efectivo, transferencia, tarjeta), `estado`, `observaciones`.
+
+#### 4. Rutinas
+Si la hoja tiene `contenido` y `descripcion` o se llama "Rutinas".
+- **Obligatorias:** `nombre_rutina` (o `nombre`), `socio_dni`.
+- **Opcionales:** `entrenador_email` (Debe existir previamente), `descripcion`, `fecha_inicio`, `fecha_fin`, `estado`, `contenido` (JSON).
