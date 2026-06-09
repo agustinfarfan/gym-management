@@ -25,7 +25,8 @@ describe('Sidebar Roles', () => {
     expect(screen.getByText('Socios')).toBeInTheDocument();
     expect(screen.getByText('Pagos')).toBeInTheDocument();
     expect(screen.getByText('Rutinas')).toBeInTheDocument();
-    expect(screen.getByText('Entrenadores')).toBeInTheDocument();
+    expect(screen.getByText('Personal')).toBeInTheDocument();
+    expect(screen.getByText('Sucursales')).toBeInTheDocument();
     expect(screen.getByText('QR Edificio')).toBeInTheDocument();
   });
 
@@ -46,7 +47,8 @@ describe('Sidebar Roles', () => {
     expect(screen.getByText('Rutinas')).toBeInTheDocument();
     
     expect(screen.queryByText('Pagos')).not.toBeInTheDocument();
-    expect(screen.queryByText('Entrenadores')).not.toBeInTheDocument();
+    expect(screen.queryByText('Personal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sucursales')).not.toBeInTheDocument();
     expect(screen.queryByText('QR Edificio')).not.toBeInTheDocument();
   });
 });

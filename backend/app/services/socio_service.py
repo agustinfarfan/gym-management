@@ -35,6 +35,8 @@ def crear_socio(db: Session, socio_data: SocioCreate) -> Socio:
     # Crear dict solo con campos del modelo Socio
     socio_dict = socio_data.model_dump(exclude={"monto_pago_inicial", "metodo_pago"})
     socio = Socio(**socio_dict)
+    if not socio.estado:
+        socio.estado = "activo"
     db.add(socio)
     db.flush()  # Obtener socio.id sin hacer commit
 
@@ -145,12 +147,16 @@ def actualizar_socio(db: Session, socio_id: int, data: SocioUpdate) -> Socio | N
         if socio_duplicado:
             raise ValueError("Ya existe un socio con este correo electrónico.")
 
+    force_estado = None
+    if data.estado is not None and data.estado != socio.estado:
+        force_estado = data.estado
+
     for key, value in data.model_dump(exclude_unset=True).items():
         setattr(socio, key, value)
     db.commit()
     
     # Actualizar estado_cuenta por si cambiaron fechas o planes
-    actualizar_estado_socio(db, socio.id)
+    actualizar_estado_socio(db, socio.id, force_estado=force_estado)
     db.refresh(socio)
     
     return socio
@@ -185,7 +191,7 @@ def obtener_estado_cuotas(db: Session, socio_id: Optional[int] = None) -> list[d
     Retorna estado de cuotas con información de plan, monto pagado, faltante
     y porcentaje para la barra de progreso.
     """
-    query = db.query(Socio).filter(Socio.estado.in_(["activo", "inactivo", "suspendido"]))
+    query = db.query(Socio).filter(or_(Socio.estado.in_(["activo", "inactivo", "suspendido"]), Socio.estado == None))
     if socio_id:
         query = query.filter(Socio.id == socio_id)
     socios = query.all()
@@ -306,9 +312,11 @@ def sincronizar_estados_y_notificar(db: Session):
         nuevo_estado = map_estado.get(info["estado_cuota"], "Al día")
         
         # Sincronizar estado general (Inactivo si está vencida o en deuda, Activo si regulariza)
-        # Si es suspendido, no se cambia automáticamente
+        # Si es suspendido o inactivo (con pago al día), no se cambia automáticamente
         if socio.estado == "suspendido":
             nuevo_estado_general = "suspendido"
+        elif socio.estado == "inactivo" and nuevo_estado not in ["Vencida", "En Deuda"]:
+            nuevo_estado_general = "inactivo"
         else:
             nuevo_estado_general = "inactivo" if nuevo_estado in ["Vencida", "En Deuda"] else "activo"
         
@@ -328,7 +336,7 @@ def sincronizar_estados_y_notificar(db: Session):
                 cuerpo = f"Hola {socio.nombre},\n\nTe informamos que tu cuota correspondiente al plan '{plan_nombre}' está a punto de vencer en {dias_texto} (Fecha de vencimiento: {fecha_venc.strftime('%d/%m/%Y')}).\n\nPor favor, regulariza tu pago para evitar inconvenientes.\n\nSaludos,\nAdministración del Gimnasio."
                 send_email(socio.email, asunto, cuerpo)
 
-def actualizar_estado_socio(db: Session, socio_id: int):
+def actualizar_estado_socio(db: Session, socio_id: int, force_estado: Optional[str] = None):
     """Actualiza el estado de cuenta y estado general de un solo socio sin emitir notificaciones."""
     estados_data = obtener_estado_cuotas(db, socio_id=socio_id)
     if not estados_data:
@@ -349,8 +357,12 @@ def actualizar_estado_socio(db: Session, socio_id: int):
 
     nuevo_estado = map_estado.get(info["estado_cuota"], "Al día")
     
-    if socio.estado == "suspendido":
+    if force_estado is not None:
+        nuevo_estado_general = force_estado
+    elif socio.estado == "suspendido":
         nuevo_estado_general = "suspendido"
+    elif socio.estado == "inactivo" and nuevo_estado not in ["Vencida", "En Deuda"]:
+        nuevo_estado_general = "inactivo"
     else:
         nuevo_estado_general = "inactivo" if nuevo_estado in ["Vencida", "En Deuda"] else "activo"
 

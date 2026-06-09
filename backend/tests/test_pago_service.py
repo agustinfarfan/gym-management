@@ -129,7 +129,7 @@ def test_obtener_cuotas_pendientes(db_session):
     assert len(pendientes) == 1
     assert pendientes[0]["socio_id"] == s1.id
     assert pendientes[0]["monto_faltante"] == 600.0
-    assert pendientes[0]["estado_cuota"] == "vencido"
+    assert pendientes[0]["estado_cuota"] == "en_deuda"
 
 
 def test_actualizar_pago(db_session):

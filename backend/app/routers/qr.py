@@ -1,16 +1,18 @@
 """
-qr.py – Router para el módulo de QR del edificio.
+qr.py – Router para el módulo de QR del edificio por sucursal.
 
 Endpoints:
-  GET  /qr/          → Info del QR vigente (sin imagen)
-  POST /qr/upload    → Subir nueva imagen QR (reemplaza anterior + despacha mails)
-  POST /qr/reenviar  → Reenvía el QR vigente manualmente a socios elegibles
-  GET  /qr/preview   → Devuelve la imagen del QR actual como archivo
+  GET  /qr/                          → Lista de QRs vigentes (uno por sucursal con QR activo)
+  GET  /qr/{sucursal_id}             → QR vigente de una sucursal específica
+  POST /qr/{sucursal_id}/upload      → Sube nueva imagen QR para una sucursal
+  POST /qr/{sucursal_id}/reenviar    → Reenvía el QR vigente de una sucursal
+  GET  /qr/{sucursal_id}/preview     → Imagen del QR de una sucursal como archivo
 """
 import os
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
+from typing import List
 
 from app.schemas.qr import QREdificioResponse, DespachoResultado
 from app.services import qr_service
@@ -30,29 +32,10 @@ MIME_TYPES = {
 }
 
 
-@router.get("/", response_model=QREdificioResponse | None)
-async def obtener_qr_vigente(
-    db: Session = Depends(get_db),
-    _current_user=Depends(require_admin_role),
-):
-    """Retorna la información del QR vigente, o null si no existe."""
-    return qr_service.obtener_qr_vigente(db)
+# ── helpers internos ──────────────────────────────────────────────────────────
 
-
-@router.post("/upload", response_model=DespachoResultado, status_code=status.HTTP_200_OK)
-async def subir_qr(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-    _current_user=Depends(require_admin_role),
-):
-    """
-    Sube una nueva imagen de QR del edificio.
-
-    - Reemplaza el QR anterior (no se conserva historial).
-    - Automáticamente despacha correos a socios activos con cuota al día.
-    - Bloquea el envío a socios con cuota vencida o sin pago.
-    """
-    # Validar extensión
+def _validar_archivo(file: UploadFile, contenido: bytes) -> str:
+    """Valida extensión y tamaño del archivo. Retorna la extensión."""
     _, ext = os.path.splitext(file.filename or "")
     ext = ext.lower()
     if ext not in ALLOWED_EXTENSIONS:
@@ -60,9 +43,6 @@ async def subir_qr(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Formato no permitido. Use: {', '.join(ALLOWED_EXTENSIONS)}",
         )
-
-    # Leer contenido y validar tamaño
-    contenido = await file.read()
     if len(contenido) > MAX_FILE_SIZE_MB * 1024 * 1024:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -73,53 +53,122 @@ async def subir_qr(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="El archivo está vacío.",
         )
+    return ext
 
-    # Guardar en disco y BD
+
+def _enriquecer_con_sucursal(qr) -> dict:
+    """Añade sucursal_nombre al dict del QR si tiene relación cargada."""
+    data = {c.name: getattr(qr, c.name) for c in qr.__table__.columns}
+    # sucursal_nombre puede haber sido inyectado en __dict__ por el servicio
+    data["sucursal_nombre"] = getattr(qr, "sucursal_nombre", None) or (
+        qr.sucursal.nombre if qr.sucursal else None
+    )
+    return data
+
+
+# ── endpoints ─────────────────────────────────────────────────────────────────
+
+@router.get("/", response_model=List[QREdificioResponse])
+async def listar_qrs_vigentes(
+    db: Session = Depends(get_db),
+    _current_user=Depends(require_admin_role),
+):
+    """Retorna la lista de QRs vigentes, uno por cada sucursal que tenga uno cargado."""
+    qrs = qr_service.obtener_todos_qr_vigentes(db)
+    return [_enriquecer_con_sucursal(q) for q in qrs]
+
+
+@router.get("/{sucursal_id}", response_model=QREdificioResponse | None)
+async def obtener_qr_de_sucursal(
+    sucursal_id: int,
+    db: Session = Depends(get_db),
+    _current_user=Depends(require_admin_role),
+):
+    """Retorna el QR vigente de una sucursal específica, o null si no tiene."""
+    qr = qr_service.obtener_qr_vigente(db, sucursal_id)
+    if not qr:
+        return None
+    sucursal = qr.sucursal
+    qr.__dict__["sucursal_nombre"] = sucursal.nombre if sucursal else None
+    return _enriquecer_con_sucursal(qr)
+
+
+@router.post(
+    "/{sucursal_id}/upload",
+    response_model=DespachoResultado,
+    status_code=status.HTTP_200_OK,
+)
+async def subir_qr(
+    sucursal_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    _current_user=Depends(require_admin_role),
+):
+    """
+    Sube una nueva imagen de QR para la sucursal indicada.
+
+    - Verifica que la sucursal exista.
+    - Reemplaza el QR anterior de esa sucursal.
+    - Automáticamente despacha correos a socios activos con cuota al día.
+    """
+    # Verificar que la sucursal existe
+    try:
+        qr_service.obtener_sucursal_o_404(db, sucursal_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+
+    contenido = await file.read()
+    ext = _validar_archivo(file, contenido)
+
     qr_service.guardar_qr(
         db=db,
         contenido_bytes=contenido,
         nombre_original=file.filename or f"qr{ext}",
         extension=ext,
+        sucursal_id=sucursal_id,
         admin_email=_current_user.email,
     )
 
-    # Despachar correos automáticamente
-    resultado = qr_service.despachar_qr_a_socios(db)
-
+    resultado = qr_service.despachar_qr_a_socios(db, sucursal_id)
     return DespachoResultado(**resultado)
 
 
-@router.post("/reenviar", response_model=DespachoResultado, status_code=status.HTTP_200_OK)
+@router.post(
+    "/{sucursal_id}/reenviar",
+    response_model=DespachoResultado,
+    status_code=status.HTTP_200_OK,
+)
 async def reenviar_qr(
+    sucursal_id: int,
     db: Session = Depends(get_db),
     _current_user=Depends(require_admin_role),
 ):
     """
-    Reenvía manualmente el QR vigente a todos los socios con cuota al día.
-    Útil para reintentos sin necesidad de cargar un nuevo QR.
+    Reenvía manualmente el QR vigente de una sucursal a todos los socios elegibles.
     """
-    qr = qr_service.obtener_qr_vigente(db)
+    qr = qr_service.obtener_qr_vigente(db, sucursal_id)
     if not qr:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="No hay ningún QR vigente para reenviar. Cargue uno primero.",
+            detail="No hay ningún QR vigente para esta sucursal. Cargue uno primero.",
         )
 
-    resultado = qr_service.despachar_qr_a_socios(db)
+    resultado = qr_service.despachar_qr_a_socios(db, sucursal_id)
     return DespachoResultado(**resultado)
 
 
-@router.get("/preview")
+@router.get("/{sucursal_id}/preview")
 async def preview_qr(
+    sucursal_id: int,
     db: Session = Depends(get_db),
     _current_user=Depends(require_admin_role),
 ):
-    """Devuelve la imagen QR vigente como archivo descargable/visualizable."""
-    qr = qr_service.obtener_qr_vigente(db)
+    """Devuelve la imagen QR vigente de la sucursal como archivo descargable/visualizable."""
+    qr = qr_service.obtener_qr_vigente(db, sucursal_id)
     if not qr:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="No hay ningún QR vigente.",
+            detail="No hay ningún QR vigente para esta sucursal.",
         )
 
     ruta_absoluta = os.path.join(

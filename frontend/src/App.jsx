@@ -11,6 +11,7 @@ import Personal from './pages/Personal';
 import QREdificio from './pages/QREdificio';
 import Migracion from './pages/Migracion';
 import Configuracion from './pages/Configuracion';
+import Sucursales from './pages/Sucursales';
 
 export default function App() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="/qr-edificio" element={<ProtectedRoute allowedRoles={['admin']}><QREdificio /></ProtectedRoute>} />
             <Route path="/migracion" element={<ProtectedRoute allowedRoles={['admin']}><Migracion /></ProtectedRoute>} />
             <Route path="/configuracion" element={<Configuracion />} />
+            <Route path="/sucursales" element={<ProtectedRoute allowedRoles={['admin']}><Sucursales /></ProtectedRoute>} />
           </Route>
         </Routes>
       </BrowserRouter>

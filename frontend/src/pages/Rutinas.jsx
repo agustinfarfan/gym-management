@@ -6,6 +6,7 @@ export default function Rutinas() {
   const [socios, setSocios] = useState([]);
   const [selectedSocio, setSelectedSocio] = useState('');
   const [socioSearch, setSocioSearch] = useState('');
+  const [inputFocused, setInputFocused] = useState(false);
   const [rutinas, setRutinas] = useState([]);
   const [plantillas, setPlantillas] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -52,6 +53,17 @@ export default function Rutinas() {
       fetchRutinas(selectedSocio);
     }
   }, [selectedSocio, activeTab]);
+
+  const filteredSocios = socios.filter(s => {
+    if (!socioSearch) return true;
+    const term = socioSearch.toLowerCase().trim();
+    const fullName = `${s.nombre || ''} ${s.apellido || ''}`.toLowerCase();
+    return (
+      fullName.includes(term) ||
+      (s.dni && String(s.dni).includes(term)) ||
+      (s.email && s.email.toLowerCase().includes(term))
+    );
+  });
 
   const openCreate = () => {
     setEditing(null);
@@ -263,6 +275,8 @@ export default function Rutinas() {
                       setSocioSearch(e.target.value);
                       if (selectedSocio) setSelectedSocio('');
                     }}
+                    onFocus={() => setInputFocused(true)}
+                    onBlur={() => setTimeout(() => setInputFocused(false), 200)}
                   />
                   {selectedSocio && (
                     <button onClick={() => { setSelectedSocio(''); setSocioSearch(''); setRutinas([]); }} className="text-red-400 hover:bg-red-500/10 px-3 rounded border border-red-500/20 text-sm whitespace-nowrap">
@@ -271,42 +285,23 @@ export default function Rutinas() {
                   )}
                 </div>
                 
-                {socioSearch && !selectedSocio && (
+                {(socioSearch || inputFocused) && !selectedSocio && (
                   <div className="absolute z-10 w-full bg-surface-800 border border-gray-700 mt-1 rounded-lg shadow-xl max-h-60 overflow-y-auto">
-                    {socios
-                      .filter(s => {
-                        const term = socioSearch.toLowerCase();
-                        // Coincidencia desde el principio para simular el prefijo
-                        return (
-                          (s.nombre && s.nombre.toLowerCase().startsWith(term)) ||
-                          (s.apellido && s.apellido.toLowerCase().startsWith(term)) ||
-                          (s.dni && String(s.dni).startsWith(term)) ||
-                          (s.email && s.email.toLowerCase().startsWith(term))
-                        );
-                      })
-                      .map(s => (
-                        <div 
-                          key={s.id} 
-                          className="p-3 hover:bg-surface-700 cursor-pointer border-b border-gray-700/50 last:border-0"
-                          onClick={() => {
-                            setSelectedSocio(s.id);
-                            setSocioSearch(`${s.nombre} ${s.apellido} (DNI: ${s.dni})`);
-                          }}
-                        >
-                          <div className="font-medium text-gray-200">{s.nombre} {s.apellido}</div>
-                          <div className="text-xs text-gray-500">DNI: {s.dni} • {s.email}</div>
-                        </div>
-                      ))}
-                    {socios.filter(s => {
-                        const term = socioSearch.toLowerCase();
-                        return (
-                          (s.nombre && s.nombre.toLowerCase().startsWith(term)) ||
-                          (s.apellido && s.apellido.toLowerCase().startsWith(term)) ||
-                          (s.dni && String(s.dni).startsWith(term)) ||
-                          (s.email && s.email.toLowerCase().startsWith(term))
-                        );
-                      }).length === 0 && (
-                      <div className="p-3 text-sm text-gray-500 text-center">No se encontraron socios con ese texto inicial.</div>
+                    {filteredSocios.slice(0, 50).map(s => (
+                      <div 
+                        key={s.id} 
+                        className="p-3 hover:bg-surface-700 cursor-pointer border-b border-gray-700/50 last:border-0"
+                        onClick={() => {
+                          setSelectedSocio(s.id);
+                          setSocioSearch(`${s.nombre} ${s.apellido} (DNI: ${s.dni})`);
+                        }}
+                      >
+                        <div className="font-medium text-gray-200">{s.nombre} {s.apellido}</div>
+                        <div className="text-xs text-gray-500">DNI: {s.dni} • {s.email}</div>
+                      </div>
+                    ))}
+                    {filteredSocios.length === 0 && (
+                      <div className="p-3 text-sm text-gray-500 text-center">No se encontraron socios con ese texto.</div>
                     )}
                   </div>
                 )}

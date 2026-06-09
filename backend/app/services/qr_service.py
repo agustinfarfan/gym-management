@@ -1,9 +1,9 @@
 """
 qr_service.py
-Servicio para gestión del QR de acceso al edificio y despacho de correos.
+Servicio para gestión del QR de acceso al edificio por sucursal y despacho de correos.
 
 Responsabilidades:
-  1. Mantener el único QR vigente (upsert).
+  1. Mantener un QR vigente por sucursal (upsert por sucursal_id).
   2. Determinar qué socios son elegibles para recibir el QR por mail.
   3. Enviar el mail con el QR adjunto via SMTP.
   4. Orquestar el despacho completo y retornar un reporte.
@@ -21,22 +21,51 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.models.qr_edificio import QREdificio
+from app.models.sucursal import Sucursal
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
 # Directorio de almacenamiento del QR dentro del backend
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads", "qr")
-QR_FILENAME = "edificio_qr"  # nombre base sin extensión
+QR_FILENAME = "sucursal_{sucursal_id}_qr"  # nombre base sin extensión
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Consulta y persistencia del QR vigente
 # ─────────────────────────────────────────────────────────────────────────────
 
-def obtener_qr_vigente(db: Session) -> Optional[QREdificio]:
-    """Retorna el único registro de QR vigente, o None si no existe."""
-    return db.query(QREdificio).first()
+def obtener_qr_vigente(db: Session, sucursal_id: int) -> Optional[QREdificio]:
+    """Retorna el QR vigente de una sucursal específica, o None si no existe."""
+    return (
+        db.query(QREdificio)
+        .filter(QREdificio.sucursal_id == sucursal_id)
+        .first()
+    )
+
+
+def obtener_todos_qr_vigentes(db: Session) -> list[QREdificio]:
+    """
+    Retorna el QR vigente de cada sucursal activa.
+    Incluye nombre de sucursal para el frontend.
+    """
+    sucursales = db.query(Sucursal).filter(Sucursal.activo == True).all()
+    result = []
+    for sucursal in sucursales:
+        qr = obtener_qr_vigente(db, sucursal.id)
+        if qr:
+            # Enriquecer con nombre de sucursal para facilitar respuesta
+            qr.__dict__["sucursal_nombre"] = sucursal.nombre
+            result.append(qr)
+    return result
+
+
+def obtener_sucursal_o_404(db: Session, sucursal_id: int) -> Sucursal:
+    """Retorna la sucursal o lanza ValueError si no existe."""
+    sucursal = db.query(Sucursal).filter(Sucursal.id == sucursal_id).first()
+    if not sucursal:
+        raise ValueError(f"Sucursal con id {sucursal_id} no encontrada")
+    return sucursal
 
 
 def guardar_qr(
@@ -44,17 +73,19 @@ def guardar_qr(
     contenido_bytes: bytes,
     nombre_original: str,
     extension: str,
+    sucursal_id: int,
     admin_email: Optional[str] = None,
 ) -> QREdificio:
     """
-    Persiste el nuevo QR en disco (sobrescribiendo el anterior) y actualiza/crea
-    el registro en la base de datos.
+    Persiste el nuevo QR en disco (sobrescribiendo el anterior de esa sucursal)
+    y actualiza/crea el registro en la base de datos.
 
     Args:
         db: Sesión de base de datos.
         contenido_bytes: Contenido binario del archivo de imagen.
         nombre_original: Nombre original del archivo subido por el admin.
         extension: Extensión del archivo (p.ej. '.png').
+        sucursal_id: ID de la sucursal a la que pertenece este QR.
         admin_email: Email del administrador que realiza la subida.
 
     Returns:
@@ -62,8 +93,9 @@ def guardar_qr(
     """
     os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-    # Nombre de archivo fijo (sobrescribe el anterior)
-    filename = f"{QR_FILENAME}{extension}"
+    # Nombre de archivo único por sucursal (sobrescribe el anterior de esa sucursal)
+    base_name = QR_FILENAME.format(sucursal_id=sucursal_id)
+    filename = f"{base_name}{extension}"
     ruta_completa = os.path.join(UPLOAD_DIR, filename)
 
     # Escribir a disco
@@ -73,8 +105,11 @@ def guardar_qr(
     # Ruta relativa para guardar en BD
     ruta_relativa = os.path.join("uploads", "qr", filename).replace("\\", "/")
 
-    # Upsert: si ya existe el registro lo actualiza, sino lo crea
-    qr_existente = db.query(QREdificio).first()
+    # Upsert por sucursal: si ya existe el registro para esta sucursal lo actualiza
+    qr_existente = db.query(QREdificio).filter(
+        QREdificio.sucursal_id == sucursal_id
+    ).first()
+
     if qr_existente:
         qr_existente.ruta_archivo = ruta_relativa
         qr_existente.nombre_original = nombre_original
@@ -84,6 +119,7 @@ def guardar_qr(
         return qr_existente
     else:
         nuevo_qr = QREdificio(
+            sucursal_id=sucursal_id,
             ruta_archivo=ruta_relativa,
             nombre_original=nombre_original,
             subido_por=admin_email,
@@ -98,15 +134,17 @@ def guardar_qr(
 # Lógica de elegibilidad de socios (RF09 / RF10)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def obtener_socios_elegibles(db: Session) -> tuple[list[dict], list[dict]]:
+def obtener_socios_elegibles(db: Session, sucursal_id: Optional[int] = None) -> tuple[list[dict], list[dict]]:
     """
     Determina qué socios activos pueden recibir el QR por mail y cuáles quedan
-    bloqueados por deuda.
+    bloqueados por deuda o inactividad/suspensión, opcionalmente filtrados por sucursal.
 
-    Criterio:
-      - Elegible: estado_cuota in ["al_dia", "por_vencer"] → cuota vigente o
-        a punto de vencer (dentro de los próximos 7 días).
-      - Bloqueado: estado_cuota == "vencido" → cuota vencida o sin pago.
+    Criterio de elegibilidad:
+      - Estado general del socio: debe ser estrictamente "activo".
+      - Estado de cuota: debe estar "al_dia" o "por_vencer".
+
+    Criterio de bloqueo (dentro de la sucursal de interés):
+      - Si el socio no cumple alguno de los dos criterios anteriores, se considera bloqueado.
 
     Returns:
         Tupla (elegibles, bloqueados), ambas listas de dicts con info del socio.
@@ -119,7 +157,13 @@ def obtener_socios_elegibles(db: Session) -> tuple[list[dict], list[dict]]:
     bloqueados = []
 
     for socio in estado_cuotas:
+        # Filtrar por sucursal si se solicita
+        if sucursal_id is not None and socio.get("sucursal_id") != sucursal_id:
+            continue
+
+        estado_socio = socio.get("estado_socio", "inactivo")
         estado_cuota = socio.get("estado_cuota", "vencido")
+
         info = {
             "id": socio["id"],
             "nombre": socio["nombre"],
@@ -127,8 +171,10 @@ def obtener_socios_elegibles(db: Session) -> tuple[list[dict], list[dict]]:
             "email": socio["email"],
             "dni": socio["dni"],
             "estado_cuota": estado_cuota,
+            "estado_socio": estado_socio,
         }
-        if estado_cuota in ("al_dia", "por_vencer"):
+
+        if estado_socio == "activo" and estado_cuota in ("al_dia", "por_vencer"):
             elegibles.append(info)
         else:
             bloqueados.append(info)
@@ -144,6 +190,7 @@ def enviar_qr_por_mail(
     socio_email: str,
     socio_nombre: str,
     ruta_imagen: str,
+    sucursal_nombre: Optional[str] = None,
 ) -> bool:
     """
     Envía el correo con el QR de acceso al edificio adjunto.
@@ -155,6 +202,7 @@ def enviar_qr_por_mail(
         socio_email: Dirección de correo del socio destinatario.
         socio_nombre: Nombre completo del socio (para personalizar el cuerpo).
         ruta_imagen: Ruta absoluta al archivo de imagen del QR.
+        sucursal_nombre: Nombre de la sucursal (para personalizar el asunto).
 
     Returns:
         True si el envío fue exitoso (o simulado), False si hubo error.
@@ -170,14 +218,15 @@ def enviar_qr_por_mail(
         return True
 
     try:
+        sede_str = f" – {sucursal_nombre}" if sucursal_nombre else ""
         msg = MIMEMultipart()
         msg["From"] = settings.SMTP_FROM or settings.SMTP_USER
         msg["To"] = socio_email
-        msg["Subject"] = "Tu código QR de acceso al edificio – Gimnasio"
+        msg["Subject"] = f"Tu código QR de acceso al edificio{sede_str} – Gimnasio"
 
         cuerpo = (
             f"Hola {socio_nombre},\n\n"
-            "Te enviamos tu código QR de acceso al edificio actualizado.\n"
+            f"Te enviamos tu código QR de acceso al edificio{sede_str} actualizado.\n"
             "Por favor, presentalo en la entrada del edificio para poder ingresar.\n\n"
             "Saludos,\nEl equipo del Gimnasio"
         )
@@ -214,12 +263,12 @@ def enviar_qr_por_mail(
 # Orquestación del despacho completo
 # ─────────────────────────────────────────────────────────────────────────────
 
-def despachar_qr_a_socios(db: Session) -> dict:
+def despachar_qr_a_socios(db: Session, sucursal_id: int) -> dict:
     """
-    Orquesta el despacho del QR vigente a todos los socios elegibles.
+    Orquesta el despacho del QR de una sucursal a todos los socios elegibles.
 
     Flujo:
-      1. Verifica que exista un QR vigente.
+      1. Verifica que exista un QR vigente para la sucursal.
       2. Obtiene elegibles y bloqueados.
       3. Envía mail a cada elegible; registra éxitos y errores.
       4. Retorna un dict-reporte con contadores y listas.
@@ -228,7 +277,7 @@ def despachar_qr_a_socios(db: Session) -> dict:
         Dict con claves: total_elegibles, enviados, bloqueados,
         socios_bloqueados, socios_enviados, errores.
     """
-    qr = obtener_qr_vigente(db)
+    qr = obtener_qr_vigente(db, sucursal_id)
     if not qr:
         return {
             "total_elegibles": 0,
@@ -240,20 +289,28 @@ def despachar_qr_a_socios(db: Session) -> dict:
             "detalle": "No hay QR vigente para despachar.",
         }
 
-    settings = get_settings()
+    # Obtener nombre de la sucursal para personalizar el mail
+    sucursal = db.query(Sucursal).filter(Sucursal.id == sucursal_id).first()
+    sucursal_nombre = sucursal.nombre if sucursal else None
+
     ruta_absoluta = os.path.join(
         os.path.dirname(os.path.dirname(__file__)),
         qr.ruta_archivo.replace("/", os.sep),
     )
 
-    elegibles, bloqueados = obtener_socios_elegibles(db)
+    elegibles, bloqueados = obtener_socios_elegibles(db, sucursal_id=sucursal_id)
 
     enviados = []
     errores = []
 
     for socio in elegibles:
         nombre_completo = f"{socio['nombre']} {socio['apellido']}"
-        ok = enviar_qr_por_mail(socio["email"], nombre_completo, ruta_absoluta)
+        ok = enviar_qr_por_mail(
+            socio["email"],
+            nombre_completo,
+            ruta_absoluta,
+            sucursal_nombre=sucursal_nombre,
+        )
         if ok:
             enviados.append(socio)
         else:

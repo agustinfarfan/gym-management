@@ -4,8 +4,10 @@ from datetime import datetime
 
 
 class QREdificioResponse(BaseModel):
-    """Schema de respuesta con los datos del QR vigente."""
+    """Schema de respuesta con los datos del QR vigente de una sucursal."""
     id: int
+    sucursal_id: Optional[int] = None
+    sucursal_nombre: Optional[str] = None
     ruta_archivo: str
     nombre_original: str
     subido_por: Optional[str] = None

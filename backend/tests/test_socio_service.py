@@ -375,3 +375,27 @@ def test_crear_socio_pago_inicial_sin_plan(db_session):
     assert "sin seleccionar un plan" in str(excinfo.value)
 
 
+def test_actualizar_socio_manual_estado_override(db_session):
+    plan = Plan(nombre="Mensual", meses=1, precio=1000.0, estado="activo")
+    db_session.add(plan)
+    db_session.flush()
+
+    s1 = Socio(nombre="Pedro", apellido="Pica", email="pedro@pica.com", dni="123", plan_id=plan.id, estado="activo")
+    db_session.add(s1)
+    db_session.flush()
+
+    pago = Pago(socio_id=s1.id, monto=1000.0, fecha_vencimiento=date.today() + timedelta(days=30), estado="confirmado")
+    db_session.add(pago)
+    db_session.commit()
+
+    # Check initially active
+    assert s1.estado == "activo"
+
+    # Manually update to inactivo
+    update_data = SocioUpdate(estado="inactivo")
+    actualizar_socio(db_session, s1.id, update_data)
+    
+    # Assert manual inactivo is preserved even though payment is Al día
+    assert s1.estado == "inactivo"
+
+

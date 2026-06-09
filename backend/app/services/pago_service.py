@@ -103,6 +103,8 @@ def crear_pago(db: Session, pago_data: PagoCreate) -> Pago:
         )
 
     db.add(pago)
+    if socio and socio.estado != "suspendido":
+        socio.estado = "activo"
     db.commit()
     db.refresh(pago)
     
@@ -161,7 +163,7 @@ def obtener_cuotas_pendientes(db: Session) -> list[dict]:
             })
 
     # Ordenar: primero los vencidos, luego por monto faltante descendente
-    order = {"vencido": 0, "pago_incompleto": 1, "por_vencer": 2, "al_dia": 3}
+    order = {"vencido": 0, "en_deuda": 0, "pago_incompleto": 1, "por_vencer": 2, "al_dia": 3}
     pendientes.sort(key=lambda x: (order.get(x["estado_cuota"], 4), -x["monto_faltante"]))
 
     return pendientes

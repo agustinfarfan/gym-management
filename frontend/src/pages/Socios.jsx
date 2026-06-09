@@ -78,7 +78,7 @@ export default function Socios() {
     setForm({
       nombre: socio.nombre, apellido: socio.apellido, email: socio.email,
       telefono: socio.telefono || '', dni: socio.dni,
-      fecha_nacimiento: socio.fecha_nacimiento || '', 
+      fecha_nacimiento: socio.fecha_nacimiento || '',
       fecha_inicio: socio.fecha_inicio || '',
       sucursal_id: socio.sucursal_id || '',
       estado: socio.estado || 'activo',
@@ -186,7 +186,7 @@ export default function Socios() {
 
     if (!payload.fecha_nacimiento) delete payload.fecha_nacimiento;
     if (!payload.fecha_inicio) delete payload.fecha_inicio;
-    
+
     if (editing) {
       // En edición no enviamos campos de pago
       delete payload.monto_pago_inicial;
@@ -279,11 +279,13 @@ export default function Socios() {
     { key: 'dni', label: 'DNI' },
     { key: 'email', label: 'Email' },
     { key: 'telefono', label: 'Teléfono' },
-    { key: 'sucursal', label: 'Sucursal', render: (r) => {
-      if (!r.sucursal_id) return <span className="text-gray-500 italic">Sin sucursal</span>;
-      const s = sucursales.find(s => s.id === r.sucursal_id);
-      return s ? s.nombre : 'Desconocida';
-    }},
+    {
+      key: 'sucursal', label: 'Sucursal', render: (r) => {
+        if (!r.sucursal_id) return <span className="text-gray-500 italic">Sin sucursal</span>;
+        const s = sucursales.find(s => s.id === r.sucursal_id);
+        return s ? s.nombre : 'Desconocida';
+      }
+    },
     { key: 'estado_cuenta', label: 'Cuenta', render: (r) => estadoCuentaBadge(r.estado_cuenta) },
     { key: 'estado', label: 'Socio', render: (r) => estadoBadge(r.estado) },
   ];
@@ -291,68 +293,78 @@ export default function Socios() {
   return (
     <>
       <div className="animate-fade-in">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-100">Socios</h1>
-          <p className="text-gray-500 mt-1">Gestión de socios del gimnasio</p>
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-100">Socios</h1>
+            <p className="text-gray-500 mt-1">Gestión de socios del gimnasio</p>
+          </div>
+          <button onClick={openCreate} className="btn-primary">+ Nuevo Socio</button>
         </div>
-        <button onClick={openCreate} className="btn-primary">+ Nuevo Socio</button>
-      </div>
 
-      {/* Filters */}
-      <div className="mb-6 flex flex-wrap gap-4 items-center">
-        <input
-          type="text" placeholder="Buscar por nombre, DNI o email..."
-          value={search} onChange={(e) => setSearch(e.target.value)}
-          className="input-field max-w-md flex-grow"
+        {/* Filters */}
+        <div className="mb-6 flex flex-wrap gap-4 items-center">
+          <input
+            type="text" placeholder="Buscar por nombre, DNI o email..."
+            value={search} onChange={(e) => setSearch(e.target.value)}
+            className="input-field max-w-md flex-grow"
+          />
+          <div className="mb-6 max-w-md relative">
+            <label className="label">Estado de Pago</label>
+            <select
+              className="input-field max-w-[200px]"
+              value={estadoCuentaFilter}
+              onChange={(e) => setEstadoCuentaFilter(e.target.value)}
+            >
+              <option value="">Todos los Estados</option>
+              <option value="Al día">Al Día</option>
+              <option value="Por vencer">Por Vencer</option>
+              <option value="Pago Incompleto">Pago Incompleto</option>
+              <option value="Vencida">Vencida</option>
+              <option value="En Deuda">En Deuda</option>
+            </select>
+          </div>
+          <div className="mb-6 max-w-md relative">
+            <label className="label">Estado de Socio</label>
+            <select
+              className="input-field max-w-[200px]"
+              value={estadoFilter}
+              onChange={(e) => setEstadoFilter(e.target.value)}
+            >
+              <option value="">Todos (Estado Socio)</option>
+              <option value="activo">Activo</option>
+              <option value="inactivo">Inactivo</option>
+              <option value="suspendido">Suspendido</option>
+            </select>
+          </div>
+
+          <div className="mb-6 max-w-md relative">
+            <label className="label">Sucursal</label>
+            <select
+              className="input-field max-w-[200px]"
+              value={sucursalFilter}
+              onChange={(e) => setSucursalFilter(e.target.value)}
+            >
+              <option value="">Todas las Sucursales</option>
+              {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+            </select>
+          </div>
+          {(search || estadoCuentaFilter || estadoFilter || sucursalFilter) && (
+            <button
+              onClick={() => { setSearch(''); setEstadoCuentaFilter(''); setEstadoFilter(''); setSucursalFilter(''); }}
+              className="text-red-400 hover:bg-red-500/10 px-3 py-2 rounded border border-red-500/20 text-sm whitespace-nowrap transition-colors"
+            >
+              Limpiar Filtros
+            </button>
+          )}
+        </div>
+
+        <DataTable
+          columns={columns} data={socios} loading={loading}
+          emptyMsg="No se encontraron socios"
+          actions={(row) => (
+            <button onClick={() => openProfile(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
+          )}
         />
-        <select 
-          className="input-field max-w-[200px]"
-          value={estadoCuentaFilter}
-          onChange={(e) => setEstadoCuentaFilter(e.target.value)}
-        >
-          <option value="">Todos los Estados</option>
-          <option value="Al día">Al Día</option>
-          <option value="Por vencer">Por Vencer</option>
-          <option value="Pago Incompleto">Pago Incompleto</option>
-          <option value="Vencida">Vencida</option>
-          <option value="En Deuda">En Deuda</option>
-        </select>
-        <select 
-          className="input-field max-w-[200px]"
-          value={estadoFilter}
-          onChange={(e) => setEstadoFilter(e.target.value)}
-        >
-          <option value="">Todos (Estado Socio)</option>
-          <option value="activo">Activo</option>
-          <option value="inactivo">Inactivo</option>
-          <option value="suspendido">Suspendido</option>
-        </select>
-        <select 
-          className="input-field max-w-[200px]"
-          value={sucursalFilter}
-          onChange={(e) => setSucursalFilter(e.target.value)}
-        >
-          <option value="">Todas las Sucursales</option>
-          {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-        </select>
-        {(search || estadoCuentaFilter || estadoFilter || sucursalFilter) && (
-          <button 
-            onClick={() => { setSearch(''); setEstadoCuentaFilter(''); setEstadoFilter(''); setSucursalFilter(''); }}
-            className="text-red-400 hover:bg-red-500/10 px-3 py-2 rounded border border-red-500/20 text-sm whitespace-nowrap transition-colors"
-          >
-            Limpiar Filtros
-          </button>
-        )}
-      </div>
-
-      <DataTable
-        columns={columns} data={socios} loading={loading}
-        emptyMsg="No se encontraron socios"
-        actions={(row) => (
-          <button onClick={() => openProfile(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
-        )}
-      />
 
       </div>
 
@@ -373,7 +385,7 @@ export default function Socios() {
               </div>
               <button onClick={() => setProfileSocio(null)} className="text-gray-400 hover:text-white">&times;</button>
             </div>
-            
+
             {/* Datos del Socio */}
             <div className="bg-surface-800/80 border border-gray-700/50 rounded-lg p-5 mb-6">
               <div className="flex justify-between items-center mb-4">
@@ -410,20 +422,19 @@ export default function Socios() {
                         {p.observaciones && <p className="text-xs text-amber-400 mt-1">{p.observaciones}</p>}
                       </div>
                       <div>
-                        <span className={`px-2 py-1 text-xs rounded-full ${
-                          p.estado === 'confirmado' ? 'bg-green-500/20 text-green-400' : 
-                          p.estado === 'rechazado' ? 'bg-red-500/20 text-red-400' : 
-                          p.estado === 'parcial' ? 'bg-orange-500/20 text-orange-400' : 
-                          'bg-yellow-500/20 text-yellow-400'
-                        }`}>
+                        <span className={`px-2 py-1 text-xs rounded-full ${p.estado === 'confirmado' ? 'bg-green-500/20 text-green-400' :
+                          p.estado === 'rechazado' ? 'bg-red-500/20 text-red-400' :
+                            p.estado === 'parcial' ? 'bg-orange-500/20 text-orange-400' :
+                              'bg-yellow-500/20 text-yellow-400'
+                          }`}>
                           {p.estado === 'parcial' ? 'Pago Parcial' : p.estado}
                         </span>
                       </div>
                     </div>
                   ))}
                   {!allPagosLoaded && (
-                    <button 
-                      onClick={loadAllPagos} 
+                    <button
+                      onClick={loadAllPagos}
                       disabled={loadingPagos}
                       className="w-full mt-4 py-2 text-sm text-primary-400 hover:text-primary-300 bg-surface-800 hover:bg-surface-700 rounded border border-primary-500/30 transition-colors"
                     >
@@ -586,7 +597,7 @@ export default function Socios() {
                       <label className="label">Monto a Pagar ($)</label>
                       <input
                         type="number" step="0.01" min="0" max={selectedPlan.precio}
-                        className="input-field" 
+                        className="input-field"
                         value={form.monto_pago_inicial}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -608,7 +619,7 @@ export default function Socios() {
                       </select>
                     </div>
                   </div>
-                  
+
                   {/* Indicador de estado del pago */}
                   {(() => {
                     const monto = Number(form.monto_pago_inicial) || 0;

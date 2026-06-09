@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import api from '../api/axiosConfig';
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatFecha(isoStr) {
   if (!isoStr) return '—';
@@ -26,59 +26,18 @@ function EstadoCuotaBadge({ estado }) {
   );
 }
 
-// ── Componente principal ─────────────────────────────────────────────────────
+// ── Panel de QR de una sucursal ───────────────────────────────────────────────
 
-export default function QREdificio() {
-  const [qrVigente, setQrVigente]           = useState(null);
-  const [loadingQr, setLoadingQr]           = useState(true);
-  const [archivoSeleccionado, setArchivo]   = useState(null);
-  const [preview, setPreview]               = useState(null);
-  const [enviando, setEnviando]             = useState(false);
-  const [resultado, setResultado]           = useState(null);
-  const [error, setError]                   = useState(null);
+function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefresh }) {
+  const [archivoSeleccionado, setArchivo] = useState(null);
+  const [preview, setPreview]             = useState(null);
+  const [confirmar, setConfirmar]         = useState(false);
+  const [enviando, setEnviando]           = useState(false);
+  const [resultado, setResultado]         = useState(null);
+  const [error, setError]                 = useState(null);
   const [mostrarBloqueados, setMostrarBloq] = useState(false);
   const [mostrarEnviados, setMostrarEnv]    = useState(false);
-  const [confirmar, setConfirmar]           = useState(false);
-  const [previewQr, setPreviewQr]           = useState(null);
-  const [loadingPreview, setLoadingPreview] = useState(false);
   const fileInputRef = useRef(null);
-
-  // ── Fetch QR vigente ────────────────────────────────────────────────────
-
-  const fetchQrVigente = async () => {
-    setLoadingQr(true);
-    try {
-      const res = await api.get('/qr/');
-      setQrVigente(res.data);
-      if (res.data) fetchPreviewQr();
-    } catch {
-      setQrVigente(null);
-    } finally {
-      setLoadingQr(false);
-    }
-  };
-
-  const fetchPreviewQr = async () => {
-    setLoadingPreview(true);
-    try {
-      const res = await api.get('/qr/preview', { responseType: 'blob' });
-      const newUrl = URL.createObjectURL(res.data);
-      setPreviewQr((oldUrl) => {
-        if (oldUrl) URL.revokeObjectURL(oldUrl);
-        return newUrl;
-      });
-    } catch {
-      setPreviewQr(null);
-    } finally {
-      setLoadingPreview(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchQrVigente();
-  }, []);
-
-  // ── Selección de archivo ────────────────────────────────────────────────
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -87,8 +46,7 @@ export default function QREdificio() {
     setResultado(null);
     setError(null);
     setConfirmar(false);
-    const url = URL.createObjectURL(file);
-    setPreview(url);
+    setPreview(URL.createObjectURL(file));
   };
 
   const handleDrop = (e) => {
@@ -99,13 +57,8 @@ export default function QREdificio() {
     setResultado(null);
     setError(null);
     setConfirmar(false);
-    const url = URL.createObjectURL(file);
-    setPreview(url);
+    setPreview(URL.createObjectURL(file));
   };
-
-  const handleDragOver = (e) => e.preventDefault();
-
-  // ── Subida de QR ─────────────────────────────────────────────────────────
 
   const handleSubir = async () => {
     if (!archivoSeleccionado) return;
@@ -113,19 +66,17 @@ export default function QREdificio() {
     setError(null);
     setResultado(null);
     setConfirmar(false);
-
     const formData = new FormData();
     formData.append('file', archivoSeleccionado);
-
     try {
-      const res = await api.post('/qr/upload', formData, {
+      const res = await api.post(`/qr/${sucursal.id}/upload`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setResultado(res.data);
       setArchivo(null);
       setPreview(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
-      await fetchQrVigente();
+      onRefresh();
     } catch (err) {
       const msg = err.response?.data?.detail || 'Ocurrió un error al subir el QR.';
       setError(typeof msg === 'string' ? msg : JSON.stringify(msg));
@@ -134,14 +85,12 @@ export default function QREdificio() {
     }
   };
 
-  // ── Reenvío manual ────────────────────────────────────────────────────────
-
   const handleReenviar = async () => {
     setEnviando(true);
     setError(null);
     setResultado(null);
     try {
-      const res = await api.post('/qr/reenviar');
+      const res = await api.post(`/qr/${sucursal.id}/reenviar`);
       setResultado(res.data);
     } catch (err) {
       const msg = err.response?.data?.detail || 'Error al reenviar el QR.';
@@ -151,75 +100,54 @@ export default function QREdificio() {
     }
   };
 
-  // ── Render ────────────────────────────────────────────────────────────────
-
   return (
-    <div className="animate-fade-in space-y-6">
-
-      {/* ── Header ── */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-100">QR del Edificio</h1>
-          <p className="text-gray-500 mt-1">
-            Gestioná el código QR de acceso al edificio y el despacho automático por correo.
-          </p>
-        </div>
-        {qrVigente && (
-          <button
-            id="btn-reenviar-qr"
-            onClick={handleReenviar}
-            disabled={enviando}
-            className="btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {enviando ? (
-              <span className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-            ) : '📤'}
-            Reenviar a elegibles
-          </button>
-        )}
-      </div>
-
-      {/* ── Estado del QR vigente ── */}
+    <div className="space-y-5">
+      {/* Estado QR vigente */}
       <div className="card">
-        <h2 className="text-lg font-semibold text-gray-200 mb-4 flex items-center gap-2">
-          <span>📲</span> QR Vigente
-        </h2>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-base font-semibold text-gray-200 flex items-center gap-2">
+            <span>📲</span> QR Vigente
+          </h3>
+          {qrVigente && (
+            <button
+              id={`btn-reenviar-qr-${sucursal.id}`}
+              onClick={handleReenviar}
+              disabled={enviando}
+              className="btn-secondary text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {enviando ? (
+                <span className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+              ) : '📤'}
+              Reenviar a elegibles
+            </button>
+          )}
+        </div>
 
-        {loadingQr ? (
-          <div className="flex justify-center py-8">
-            <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-          </div>
-        ) : qrVigente ? (
-          <div className="flex flex-col md:flex-row gap-6 items-start">
-            {/* Imagen */}
+        {qrVigente ? (
+          <div className="flex flex-col md:flex-row gap-5 items-start">
             <div className="flex-shrink-0">
               {loadingPreview ? (
-                <div className="w-40 h-40 bg-surface-700 rounded-xl flex items-center justify-center">
-                  <div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+                <div className="w-32 h-32 bg-surface-700 rounded-xl flex items-center justify-center">
+                  <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
                 </div>
-              ) : previewQr ? (
+              ) : previewUrl ? (
                 <img
-                  id="qr-vigente-img"
-                  src={previewQr}
-                  alt="QR del edificio vigente"
-                  className="w-40 h-40 object-contain bg-white rounded-xl p-2 shadow-lg"
+                  src={previewUrl}
+                  alt={`QR de ${sucursal.nombre}`}
+                  className="w-32 h-32 object-contain bg-white rounded-xl p-2 shadow-lg"
                 />
               ) : (
-                <div className="w-40 h-40 bg-surface-700 rounded-xl flex items-center justify-center text-gray-500 text-sm text-center p-4">
+                <div className="w-32 h-32 bg-surface-700 rounded-xl flex items-center justify-center text-gray-500 text-xs text-center p-3">
                   Imagen no disponible
                 </div>
               )}
             </div>
-
-            {/* Info */}
-            <div className="flex-1 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
-                  QR Activo
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <div className="flex-1 space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
+                QR Activo
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                 <div>
                   <p className="text-gray-500 text-xs uppercase tracking-wider mb-0.5">Archivo</p>
                   <p className="text-gray-200 font-medium truncate">{qrVigente.nombre_original}</p>
@@ -241,82 +169,69 @@ export default function QREdificio() {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-10 gap-3 text-gray-500">
-            <span className="text-5xl">📭</span>
-            <p id="estado-sin-qr" className="text-lg font-medium text-gray-400">Sin QR activo</p>
-            <p className="text-sm">Cargá una imagen para habilitar el acceso al edificio.</p>
+          <div className="flex flex-col items-center justify-center py-8 gap-2 text-gray-500">
+            <span className="text-4xl">📭</span>
+            <p className="text-base font-medium text-gray-400">Sin QR activo para esta sucursal</p>
+            <p className="text-sm">Cargá una imagen para habilitar el acceso.</p>
           </div>
         )}
       </div>
 
-      {/* ── Carga de nuevo QR ── */}
+      {/* Zona de carga */}
       <div className="card">
-        <h2 className="text-lg font-semibold text-gray-200 mb-4 flex items-center gap-2">
+        <h3 className="text-base font-semibold text-gray-200 mb-4 flex items-center gap-2">
           <span>⬆️</span> Cargar Nuevo QR
-        </h2>
+        </h3>
 
-        {/* Zona drag & drop */}
         <div
-          id="zona-drop"
+          id={`zona-drop-${sucursal.id}`}
           onDrop={handleDrop}
-          onDragOver={handleDragOver}
+          onDragOver={(e) => e.preventDefault()}
           onClick={() => fileInputRef.current?.click()}
-          className={`relative border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-200
+          className={`relative border-2 border-dashed rounded-xl p-7 text-center cursor-pointer transition-all duration-200
             ${preview
               ? 'border-primary-500/60 bg-primary-500/5'
               : 'border-gray-600 hover:border-primary-500/50 hover:bg-surface-700/30'
             }`}
         >
           <input
-            id="input-archivo-qr"
+            id={`input-archivo-qr-${sucursal.id}`}
             ref={fileInputRef}
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={handleFileChange}
             className="hidden"
           />
-
           {preview ? (
-            <div className="flex flex-col items-center gap-3">
-              <img
-                src={preview}
-                alt="Preview del nuevo QR"
-                className="w-36 h-36 object-contain bg-white rounded-xl p-2 shadow-md"
-              />
+            <div className="flex flex-col items-center gap-2">
+              <img src={preview} alt="Preview" className="w-28 h-28 object-contain bg-white rounded-xl p-2 shadow-md" />
               <p className="text-sm text-primary-400 font-medium">{archivoSeleccionado?.name}</p>
-              <p className="text-xs text-gray-500">
-                {archivoSeleccionado ? `${(archivoSeleccionado.size / 1024).toFixed(1)} KB` : ''}
-              </p>
-              <p className="text-xs text-gray-500">Hacé clic para cambiar la imagen</p>
+              <p className="text-xs text-gray-500">Hacé clic para cambiar</p>
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-3">
+            <div className="flex flex-col items-center gap-2">
               <span className="text-4xl text-gray-500">🖼️</span>
-              <div>
-                <p className="text-gray-300 font-medium">Arrastrá o hacé clic para seleccionar</p>
-                <p className="text-gray-500 text-sm mt-1">PNG, JPG, WEBP — máx. 10 MB</p>
-              </div>
+              <p className="text-gray-300 font-medium">Arrastrá o hacé clic para seleccionar</p>
+              <p className="text-gray-500 text-sm">PNG, JPG, WEBP — máx. 10 MB</p>
             </div>
           )}
         </div>
 
-        {/* Confirmación y botón */}
         {archivoSeleccionado && (
           <div className="mt-4 space-y-3">
             <div className="flex items-start gap-2 bg-amber-500/10 border border-amber-500/20 rounded-lg px-4 py-3">
               <input
-                id="checkbox-confirmar"
+                id={`checkbox-confirmar-${sucursal.id}`}
                 type="checkbox"
                 checked={confirmar}
                 onChange={(e) => setConfirmar(e.target.checked)}
                 className="mt-0.5 accent-amber-400 w-4 h-4 flex-shrink-0"
               />
-              <label htmlFor="checkbox-confirmar" className="text-sm text-amber-300 cursor-pointer">
+              <label htmlFor={`checkbox-confirmar-${sucursal.id}`} className="text-sm text-amber-300 cursor-pointer">
                 Entiendo que al cargar este QR, <strong>se reemplazará el anterior</strong> y se enviarán
                 correos automáticamente a todos los socios <strong>con cuota al día</strong>.
               </label>
             </div>
-
             <div className="flex justify-end gap-3">
               <button
                 type="button"
@@ -326,7 +241,7 @@ export default function QREdificio() {
                 Cancelar
               </button>
               <button
-                id="btn-subir-qr"
+                id={`btn-subir-qr-${sucursal.id}`}
                 type="button"
                 onClick={handleSubir}
                 disabled={!confirmar || enviando}
@@ -337,18 +252,16 @@ export default function QREdificio() {
                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     Enviando correos...
                   </>
-                ) : (
-                  '📤 Cargar QR y Enviar Correos'
-                )}
+                ) : '📤 Cargar QR y Enviar Correos'}
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* ── Error ── */}
+      {/* Error */}
       {error && (
-        <div id="mensaje-error" className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-start gap-3 animate-fade-in">
+        <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-start gap-3 animate-fade-in">
           <span className="text-2xl flex-shrink-0">❌</span>
           <div>
             <p className="text-red-400 font-semibold">Error</p>
@@ -357,34 +270,31 @@ export default function QREdificio() {
         </div>
       )}
 
-      {/* ── Resultado del despacho ── */}
+      {/* Resultado del despacho */}
       {resultado && (
-        <div id="resultado-despacho" className="card animate-fade-in space-y-5">
-          <h2 className="text-lg font-semibold text-gray-200 flex items-center gap-2">
+        <div className="card animate-fade-in space-y-5">
+          <h3 className="text-base font-semibold text-gray-200 flex items-center gap-2">
             <span>📊</span> Resultado del Despacho
-          </h2>
-
-          {/* Tarjetas de conteo */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          </h3>
+          <div className="grid grid-cols-3 gap-4">
             <div className="bg-surface-700/40 rounded-xl p-4 border border-gray-700/50 text-center">
               <p className="text-3xl font-black text-primary-400">{resultado.total_elegibles}</p>
               <p className="text-xs text-gray-400 mt-1 uppercase tracking-wider">Elegibles</p>
             </div>
             <div className="bg-emerald-500/10 rounded-xl p-4 border border-emerald-500/20 text-center">
-              <p id="contador-enviados" className="text-3xl font-black text-emerald-400">{resultado.enviados}</p>
-              <p className="text-xs text-emerald-500 mt-1 uppercase tracking-wider">✅ Correos enviados</p>
+              <p className="text-3xl font-black text-emerald-400">{resultado.enviados}</p>
+              <p className="text-xs text-emerald-500 mt-1 uppercase tracking-wider">✅ Enviados</p>
             </div>
-            <div className="bg-red-500/10 rounded-xl p-4 border border-red-500/20 text-center col-span-2 md:col-span-1">
-              <p id="contador-bloqueados" className="text-3xl font-black text-red-400">{resultado.bloqueados}</p>
-              <p className="text-xs text-red-500 mt-1 uppercase tracking-wider">🔒 Bloqueados por deuda</p>
+            <div className="bg-red-500/10 rounded-xl p-4 border border-red-500/20 text-center">
+              <p className="text-3xl font-black text-red-400">{resultado.bloqueados}</p>
+              <p className="text-xs text-red-500 mt-1 uppercase tracking-wider">🔒 Bloqueados</p>
             </div>
           </div>
 
-          {/* Socios enviados (colapsable) */}
           {resultado.socios_enviados?.length > 0 && (
             <div>
               <button
-                onClick={() => setMostrarEnv((v) => !v)}
+                onClick={() => setMostrarEnv(v => !v)}
                 className="flex items-center gap-2 text-sm text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
               >
                 <span className={`transition-transform duration-200 ${mostrarEnviados ? 'rotate-90' : ''}`}>▶</span>
@@ -397,12 +307,12 @@ export default function QREdificio() {
                       <tr>
                         <th className="px-4 py-2 text-left text-emerald-400 font-semibold">Socio</th>
                         <th className="px-4 py-2 text-left text-emerald-400 font-semibold">Email</th>
-                        <th className="px-4 py-2 text-left text-emerald-400 font-semibold">Estado cuota</th>
+                        <th className="px-4 py-2 text-left text-emerald-400 font-semibold">Cuota</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-emerald-500/10">
-                      {resultado.socios_enviados.map((s) => (
-                        <tr key={s.id} className="hover:bg-emerald-500/5 transition-colors">
+                      {resultado.socios_enviados.map(s => (
+                        <tr key={s.id} className="hover:bg-emerald-500/5">
                           <td className="px-4 py-2 text-gray-200">{s.nombre} {s.apellido}</td>
                           <td className="px-4 py-2 text-gray-400">{s.email}</td>
                           <td className="px-4 py-2"><EstadoCuotaBadge estado={s.estado_cuota} /></td>
@@ -415,16 +325,14 @@ export default function QREdificio() {
             </div>
           )}
 
-          {/* Socios bloqueados (colapsable) */}
           {resultado.socios_bloqueados?.length > 0 && (
             <div>
               <button
-                id="btn-ver-bloqueados"
-                onClick={() => setMostrarBloq((v) => !v)}
+                onClick={() => setMostrarBloq(v => !v)}
                 className="flex items-center gap-2 text-sm text-red-400 hover:text-red-300 font-medium transition-colors"
               >
                 <span className={`transition-transform duration-200 ${mostrarBloqueados ? 'rotate-90' : ''}`}>▶</span>
-                Ver {resultado.socios_bloqueados.length} socio{resultado.socios_bloqueados.length !== 1 ? 's' : ''} bloqueados por deuda
+                {resultado.socios_bloqueados.length} socio{resultado.socios_bloqueados.length !== 1 ? 's' : ''} bloqueado{resultado.socios_bloqueados.length !== 1 ? 's' : ''} por deuda
               </button>
               {mostrarBloqueados && (
                 <div className="mt-3 rounded-xl overflow-hidden border border-red-500/20">
@@ -433,16 +341,14 @@ export default function QREdificio() {
                       <tr>
                         <th className="px-4 py-2 text-left text-red-400 font-semibold">Socio</th>
                         <th className="px-4 py-2 text-left text-red-400 font-semibold">DNI</th>
-                        <th className="px-4 py-2 text-left text-red-400 font-semibold">Email</th>
                         <th className="px-4 py-2 text-left text-red-400 font-semibold">Estado</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-red-500/10">
-                      {resultado.socios_bloqueados.map((s) => (
-                        <tr key={s.id} className="hover:bg-red-500/5 transition-colors">
+                      {resultado.socios_bloqueados.map(s => (
+                        <tr key={s.id} className="hover:bg-red-500/5">
                           <td className="px-4 py-2 text-gray-200">{s.nombre} {s.apellido}</td>
                           <td className="px-4 py-2 text-gray-400">{s.dni}</td>
-                          <td className="px-4 py-2 text-gray-400">{s.email}</td>
                           <td className="px-4 py-2"><EstadoCuotaBadge estado={s.estado_cuota} /></td>
                         </tr>
                       ))}
@@ -453,29 +359,218 @@ export default function QREdificio() {
             </div>
           )}
 
-          {/* Errores de envío */}
           {resultado.errores?.length > 0 && (
             <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4">
               <p className="text-amber-400 font-semibold text-sm mb-2">
                 ⚠ {resultado.errores.length} envío{resultado.errores.length !== 1 ? 's' : ''} fallido{resultado.errores.length !== 1 ? 's' : ''}
               </p>
               <ul className="space-y-1">
-                {resultado.errores.map((s) => (
-                  <li key={s.id} className="text-xs text-amber-300">
-                    {s.nombre} {s.apellido} — {s.email}
-                  </li>
+                {resultado.errores.map(s => (
+                  <li key={s.id} className="text-xs text-amber-300">{s.nombre} {s.apellido} — {s.email}</li>
                 ))}
               </ul>
             </div>
           )}
-
-          {/* Mensaje si SMTP deshabilitado */}
-          {resultado.enviados === resultado.total_elegibles && resultado.total_elegibles > 0 && (
-            <p className="text-xs text-gray-500 text-center italic">
-              Nota: Si SMTP_ENABLED=False en .env, los correos se simulan (modo desarrollo).
-            </p>
-          )}
         </div>
+      )}
+    </div>
+  );
+}
+
+// ── Componente principal ──────────────────────────────────────────────────────
+
+export default function QREdificio() {
+  const [sucursales, setSucursales]         = useState([]);
+  const [sucursalSeleccionada, setSucursal] = useState(null);
+  const [qrPorSucursal, setQrPorSucursal]   = useState({});   // { [sucursal_id]: qrData | null }
+  const [previewUrls, setPreviewUrls]        = useState({});   // { [sucursal_id]: blobUrl }
+  const [loadingPreview, setLoadingPreview]  = useState({});   // { [sucursal_id]: bool }
+  const [loadingInit, setLoadingInit]        = useState(true);
+
+  // ── Carga inicial: sucursales activas + QRs vigentes ───────────────────────
+
+  const fetchSucursales = async () => {
+    try {
+      const res = await api.get('/sucursales/', { params: { activo: true } });
+      return res.data;
+    } catch {
+      return [];
+    }
+  };
+
+  const fetchQrDeSucursal = async (sucursalId) => {
+    try {
+      const res = await api.get(`/qr/${sucursalId}`);
+      return res.data; // puede ser null
+    } catch {
+      return null;
+    }
+  };
+
+  const fetchPreviewDeSucursal = async (sucursalId) => {
+    setLoadingPreview(prev => ({ ...prev, [sucursalId]: true }));
+    try {
+      const res = await api.get(`/qr/${sucursalId}/preview`, { responseType: 'blob' });
+      const newUrl = URL.createObjectURL(res.data);
+      setPreviewUrls(prev => {
+        if (prev[sucursalId]) URL.revokeObjectURL(prev[sucursalId]);
+        return { ...prev, [sucursalId]: newUrl };
+      });
+    } catch {
+      setPreviewUrls(prev => ({ ...prev, [sucursalId]: null }));
+    } finally {
+      setLoadingPreview(prev => ({ ...prev, [sucursalId]: false }));
+    }
+  };
+
+  const inicializar = async () => {
+    setLoadingInit(true);
+    const subs = await fetchSucursales();
+    setSucursales(subs);
+    if (subs.length > 0 && !sucursalSeleccionada) {
+      setSucursal(subs[0]);
+    }
+
+    // Cargar QRs de todas las sucursales en paralelo
+    const qrMap = {};
+    await Promise.all(
+      subs.map(async (s) => {
+        const qr = await fetchQrDeSucursal(s.id);
+        qrMap[s.id] = qr;
+        if (qr) fetchPreviewDeSucursal(s.id);
+      })
+    );
+    setQrPorSucursal(qrMap);
+    setLoadingInit(false);
+  };
+
+  useEffect(() => { inicializar(); }, []);
+
+  const handleRefresh = async () => {
+    if (!sucursalSeleccionada) return;
+    const qr = await fetchQrDeSucursal(sucursalSeleccionada.id);
+    setQrPorSucursal(prev => ({ ...prev, [sucursalSeleccionada.id]: qr }));
+    if (qr) fetchPreviewDeSucursal(sucursalSeleccionada.id);
+  };
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+
+  if (loadingInit) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+        <span className="ml-3 text-gray-400">Cargando sucursales...</span>
+      </div>
+    );
+  }
+
+  if (sucursales.length === 0) {
+    return (
+      <div className="animate-fade-in space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-100">QR del Edificio</h1>
+          <p className="text-gray-500 mt-1">Gestioná el código QR de acceso por sucursal.</p>
+        </div>
+        <div className="card flex flex-col items-center justify-center py-16 gap-3 text-gray-500">
+          <span className="text-5xl">🏢</span>
+          <p className="text-lg font-medium text-gray-400">No hay sucursales activas</p>
+          <p className="text-sm">Creá al menos una sucursal en la sección <strong>Sucursales</strong> para poder gestionar los QR.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="animate-fade-in space-y-6">
+
+      {/* Header */}
+      <div>
+        <h1 className="text-3xl font-bold text-gray-100">QR del Edificio</h1>
+        <p className="text-gray-500 mt-1">
+          Gestioná el código QR de acceso por sucursal y el despacho automático por correo.
+        </p>
+      </div>
+
+      {/* Resumen de todas las sucursales */}
+      <div className="card">
+        <h2 className="text-base font-semibold text-gray-200 mb-4 flex items-center gap-2">
+          <span>🏢</span> Estado por Sucursal
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {sucursales.map(s => {
+            const qr = qrPorSucursal[s.id];
+            const isSelected = sucursalSeleccionada?.id === s.id;
+            return (
+              <button
+                key={s.id}
+                id={`btn-sucursal-${s.id}`}
+                onClick={() => setSucursal(s)}
+                className={`text-left p-4 rounded-xl border transition-all duration-200 ${
+                  isSelected
+                    ? 'border-primary-500/60 bg-primary-500/10 ring-1 ring-primary-500/30'
+                    : 'border-gray-700/50 bg-surface-700/30 hover:border-gray-600 hover:bg-surface-700/50'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <p className="font-semibold text-gray-200 text-sm">{s.nombre}</p>
+                  {qr ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                      <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
+                      Activo
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-700/60 text-gray-500 border border-gray-600/30">
+                      Sin QR
+                    </span>
+                  )}
+                </div>
+                {qr && (
+                  <p className="text-xs text-gray-500 truncate">{qr.nombre_original}</p>
+                )}
+                {qr && (
+                  <p className="text-xs text-gray-600 mt-0.5">{formatFecha(qr.updated_at || qr.fecha_subida)}</p>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Selector de sucursal activa */}
+      {sucursalSeleccionada && (
+        <>
+          <div className="flex items-center gap-3">
+            <label className="text-sm font-medium text-gray-400 whitespace-nowrap">Sucursal activa:</label>
+            <select
+              id="select-sucursal-qr"
+              value={sucursalSeleccionada.id}
+              onChange={e => {
+                const s = sucursales.find(x => x.id === parseInt(e.target.value));
+                if (s) setSucursal(s);
+              }}
+              className="input-field max-w-xs"
+            >
+              {sucursales.map(s => (
+                <option key={s.id} value={s.id}>{s.nombre}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Panel de la sucursal seleccionada */}
+          <div>
+            <h2 className="text-lg font-semibold text-gray-200 mb-4 flex items-center gap-2">
+              <span>🏢</span> {sucursalSeleccionada.nombre}
+            </h2>
+            <PanelSucursal
+              key={sucursalSeleccionada.id}
+              sucursal={sucursalSeleccionada}
+              qrVigente={qrPorSucursal[sucursalSeleccionada.id]}
+              previewUrl={previewUrls[sucursalSeleccionada.id]}
+              loadingPreview={loadingPreview[sucursalSeleccionada.id]}
+              onRefresh={handleRefresh}
+            />
+          </div>
+        </>
       )}
     </div>
   );
