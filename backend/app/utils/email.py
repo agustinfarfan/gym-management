@@ -7,6 +7,23 @@ from app.config import get_settings
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
+def _crear_conexion_smtp() -> smtplib.SMTP:
+    """Crea una conexión SMTP con timeout y soporte dinámico de SSL/TLS (puerto 465)."""
+    timeout = 10  # timeout de 10 segundos
+    if settings.SMTP_PORT == 465:
+        logger.debug(f"Conectando a SMTP SSL: {settings.SMTP_HOST}:{settings.SMTP_PORT}")
+        server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout)
+    else:
+        logger.debug(f"Conectando a SMTP estándar: {settings.SMTP_HOST}:{settings.SMTP_PORT}")
+        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout)
+        server.ehlo()
+        server.starttls()
+    
+    if settings.SMTP_USER and settings.SMTP_PASSWORD:
+        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+    return server
+
+
 def send_email(to_email: str, subject: str, body_text: str):
     if not settings.SMTP_ENABLED:
         logger.info(f"[MOCK EMAIL] To: {to_email} | Subject: {subject} | Body:\n{body_text}")
@@ -20,10 +37,7 @@ def send_email(to_email: str, subject: str, body_text: str):
     msg.attach(MIMEText(body_text, 'plain', 'utf-8'))
 
     try:
-        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT)
-        server.starttls()
-        if settings.SMTP_USER and settings.SMTP_PASSWORD:
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+        server = _crear_conexion_smtp()
         server.send_message(msg)
         server.quit()
         logger.info(f"Email sent successfully to {to_email}")
@@ -47,10 +61,7 @@ def send_email_html(to_email: str, subject: str, html_body: str):
     msg.attach(MIMEText(html_body, 'html', 'utf-8'))
 
     try:
-        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT)
-        server.starttls()
-        if settings.SMTP_USER and settings.SMTP_PASSWORD:
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+        server = _crear_conexion_smtp()
         server.send_message(msg)
         server.quit()
         logger.info(f"HTML email sent successfully to {to_email}")

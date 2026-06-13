@@ -218,11 +218,11 @@ def enviar_qr_por_mail(
         return True
 
     try:
-        sede_str = f" – {sucursal_nombre}" if sucursal_nombre else ""
+        sede_str = f" - {sucursal_nombre}" if sucursal_nombre else ""
         msg = MIMEMultipart()
         msg["From"] = settings.SMTP_FROM or settings.SMTP_USER
         msg["To"] = socio_email
-        msg["Subject"] = f"Tu código QR de acceso al edificio{sede_str} – Gimnasio"
+        msg["Subject"] = f"Tu código QR de acceso al edificio{sede_str} - Gimnasio"
 
         cuerpo = (
             f"Hola {socio_nombre},\n\n"
@@ -243,11 +243,19 @@ def enviar_qr_por_mail(
         )
         msg.attach(adjunto)
 
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-            server.ehlo()
-            server.starttls()
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.sendmail(msg["From"], socio_email, msg.as_string())
+        timeout = 10
+        if settings.SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout) as server:
+                if settings.SMTP_USER and settings.SMTP_PASSWORD:
+                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                server.sendmail(msg["From"], socio_email, msg.as_string())
+        else:
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout) as server:
+                server.ehlo()
+                server.starttls()
+                if settings.SMTP_USER and settings.SMTP_PASSWORD:
+                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                server.sendmail(msg["From"], socio_email, msg.as_string())
 
         logger.info("QR enviado exitosamente a %s (%s).", socio_nombre, socio_email)
         return True
