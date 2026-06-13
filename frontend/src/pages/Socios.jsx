@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
+import { Pencil, Trash2, AlertTriangle, CreditCard, CheckCircle2 } from 'lucide-react';
 
 const estadoBadge = (estado) => {
   const map = { activo: 'badge-success', inactivo: 'badge-danger', suspendido: 'badge-warning' };
@@ -394,8 +395,8 @@ export default function Socios() {
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-lg font-semibold text-gray-200">Información Personal</h3>
                 <div className="flex gap-2">
-                  <button onClick={() => { setProfileSocio(null); openEdit(profileSocio); }} className="btn-secondary py-1 px-3 text-sm flex items-center gap-1">✏️ Editar</button>
-                  <button onClick={() => { setProfileSocio(null); setConfirmBaja(profileSocio); }} className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-1 px-3 rounded text-sm transition-colors flex items-center gap-1">🗑️ Baja</button>
+                  <button onClick={() => { setProfileSocio(null); openEdit(profileSocio); }} className="btn-secondary py-1 px-3 text-sm flex items-center gap-1"><Pencil className="w-4 h-4"/> Editar</button>
+                  <button onClick={() => { setProfileSocio(null); setConfirmBaja(profileSocio); }} className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-1 px-3 rounded text-sm transition-colors flex items-center gap-1"><Trash2 className="w-4 h-4"/> Baja</button>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 text-sm">
@@ -502,7 +503,7 @@ export default function Socios() {
             </h2>
             {error && (
               <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg p-3 mb-4 animate-fade-in flex items-start gap-2">
-                <span className="mt-0.5">⚠️</span>
+                <span className="mt-0.5"><AlertTriangle className="w-4 h-4"/></span>
                 <span>{error}</span>
               </div>
             )}
@@ -630,7 +631,7 @@ export default function Socios() {
               {!editing && form.plan_id && selectedPlan && (
                 <div className="bg-surface-800/50 border border-gray-700/50 rounded-lg p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-gray-200">💳 Pago Inicial</h3>
+                    <h3 className="text-sm font-semibold text-gray-200 flex items-center gap-2"><CreditCard className="w-4 h-4"/> Pago Inicial</h3>
                     <span className="text-xs text-gray-400">Precio del plan: <span className="text-primary-400 font-semibold">${Number(selectedPlan.precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span></span>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
@@ -668,7 +669,7 @@ export default function Socios() {
                     if (monto <= 0) {
                       return (
                         <div className="flex items-center gap-2 text-sm bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-                          <span className="text-red-400">⚠️ Sin pago: el socio quedará en deuda por ${Number(precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
+                          <span className="text-red-400 flex items-center gap-2"><AlertTriangle className="w-4 h-4"/> Sin pago: el socio quedará en deuda por ${Number(precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
                         </div>
                       );
                     } else if (monto < precio) {
@@ -677,7 +678,7 @@ export default function Socios() {
                       return (
                         <div className="space-y-2">
                           <div className="flex items-center gap-2 text-sm bg-orange-500/10 border border-orange-500/20 rounded-lg px-3 py-2">
-                            <span className="text-orange-400">⚠️ Pago parcial — Faltante: ${Number(faltante).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
+                            <span className="text-orange-400 flex items-center gap-2"><AlertTriangle className="w-4 h-4"/> Pago parcial — Faltante: ${Number(faltante).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
                           </div>
                           <div className="w-full bg-surface-700 rounded-full h-2">
                             <div className="bg-gradient-to-r from-orange-500 to-amber-400 h-2 rounded-full transition-all duration-500" style={{ width: `${pctPaid}%` }}></div>
@@ -688,7 +689,7 @@ export default function Socios() {
                     } else {
                       return (
                         <div className="flex items-center gap-2 text-sm bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
-                          <span className="text-emerald-400">✅ Cuota completa — El socio quedará al día</span>
+                          <span className="text-emerald-400 flex items-center gap-2"><CheckCircle2 className="w-4 h-4"/> Cuota completa — El socio quedará al día</span>
                         </div>
                       );
                     }
@@ -720,7 +721,7 @@ export default function Socios() {
             {/* Header */}
             <div className="flex items-center gap-3 mb-4">
               <div className="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center flex-shrink-0">
-                <span className="text-2xl">⚠️</span>
+                <AlertTriangle className="w-6 h-6 text-red-500" />
               </div>
               <div>
                 <h2 className="text-xl font-bold text-gray-100">Confirmar Baja de Socio</h2>

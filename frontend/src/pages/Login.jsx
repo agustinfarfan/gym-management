@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { BicepsFlexed } from 'lucide-react';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -29,8 +30,9 @@ export default function Login() {
       <div className="w-full max-w-md animate-fade-in">
         {/* Header */}
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-primary-400 to-primary-300 bg-clip-text text-transparent mb-2">
-            💪 GymManager
+          <h1 className="text-4xl font-bold text-transparent mb-2 flex items-center justify-center gap-2">
+            <BicepsFlexed className="w-10 h-10 text-primary-400" /> 
+            <span className="bg-gradient-to-r from-primary-400 to-primary-300 bg-clip-text">GymManager</span>
           </h1>
           <p className="text-gray-500">Sistema de Gestión de Gimnasio</p>
         </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
+import { Pencil, Trash2 } from 'lucide-react';
 
 const emptyForm = { nombre: '', apellido: '', email: '', password: '', telefono: '', dni: '', rol: 'entrenador', activo: true, legajo: '', especialidades: '' };
 
@@ -222,8 +223,8 @@ export default function Entrenadores() {
                 <h3 className="text-lg font-semibold text-gray-200">Información Personal y Profesional</h3>
                 {isAdmin && (
                   <div className="flex gap-2">
-                    <button onClick={() => { setProfileAdmin(null); openEdit(profileAdmin); }} className="btn-secondary py-1 px-3 text-sm flex items-center gap-1">✏️ Editar</button>
-                    <button onClick={() => { setProfileAdmin(null); handleDelete(profileAdmin.id); }} className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-1 px-3 rounded text-sm transition-colors flex items-center gap-1">🗑️ Baja</button>
+                    <button onClick={() => { setProfileAdmin(null); openEdit(profileAdmin); }} className="btn-secondary py-1 px-3 text-sm flex items-center gap-1"><Pencil className="w-4 h-4"/> Editar</button>
+                    <button onClick={() => { setProfileAdmin(null); handleDelete(profileAdmin.id); }} className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-1 px-3 rounded text-sm transition-colors flex items-center gap-1"><Trash2 className="w-4 h-4"/> Baja</button>
                   </div>
                 )}
               </div>

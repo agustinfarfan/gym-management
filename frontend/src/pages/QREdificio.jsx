@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import api from '../api/axiosConfig';
+import { Smartphone, Send, AlertTriangle, Inbox, Upload, Image as ImageIcon, XCircle, BarChart3, CheckCircle2, Lock, Building2, Check, X, ChevronRight, Clock } from 'lucide-react';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -14,9 +15,9 @@ function formatFecha(isoStr) {
 
 function EstadoCuotaBadge({ estado }) {
   const map = {
-    al_dia:     { cls: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30', label: '✓ Al día' },
-    por_vencer: { cls: 'bg-amber-500/20 text-amber-400 border-amber-500/30',    label: '⏰ Por vencer' },
-    vencido:    { cls: 'bg-red-500/20 text-red-400 border-red-500/30',           label: '✗ En deuda' },
+    al_dia:     { cls: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30', label: <><Check className="w-3 h-3"/> Al día</> },
+    por_vencer: { cls: 'bg-amber-500/20 text-amber-400 border-amber-500/30',    label: <><Clock className="w-3 h-3"/> Por vencer</> },
+    vencido:    { cls: 'bg-red-500/20 text-red-400 border-red-500/30',           label: <><X className="w-3 h-3"/> En deuda</> },
   };
   const { cls, label } = map[estado] || { cls: 'bg-gray-700 text-gray-400 border-gray-600', label: estado };
   return (
@@ -106,7 +107,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
       <div className="card">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-semibold text-gray-200 flex items-center gap-2">
-            <span>📲</span> QR Vigente
+            <Smartphone className="w-5 h-5 text-primary-400" /> QR Vigente
           </h3>
           {qrVigente && (
             <button
@@ -117,7 +118,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
             >
               {enviando ? (
                 <span className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-              ) : '📤'}
+              ) : <Send className="w-4 h-4" />}
               Reenviar a elegibles
             </button>
           )}
@@ -163,14 +164,14 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
                   </div>
                 )}
               </div>
-              <p className="text-xs text-amber-400/80 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
-                ⚠ Al cargar un nuevo QR, este será reemplazado y se enviarán correos automáticamente a los socios con cuota al día.
+              <p className="text-xs text-amber-400/80 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 flex gap-2 items-start">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" /> Al cargar un nuevo QR, este será reemplazado y se enviarán correos automáticamente a los socios con cuota al día.
               </p>
             </div>
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-8 gap-2 text-gray-500">
-            <span className="text-4xl">📭</span>
+            <Inbox className="w-10 h-10 text-gray-600 mb-2" />
             <p className="text-base font-medium text-gray-400">Sin QR activo para esta sucursal</p>
             <p className="text-sm">Cargá una imagen para habilitar el acceso.</p>
           </div>
@@ -180,7 +181,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
       {/* Zona de carga */}
       <div className="card">
         <h3 className="text-base font-semibold text-gray-200 mb-4 flex items-center gap-2">
-          <span>⬆️</span> Cargar Nuevo QR
+          <Upload className="w-5 h-5 text-primary-400" /> Cargar Nuevo QR
         </h3>
 
         <div
@@ -210,7 +211,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">
-              <span className="text-4xl text-gray-500">🖼️</span>
+              <ImageIcon className="w-10 h-10 text-gray-500 mb-2" />
               <p className="text-gray-300 font-medium">Arrastrá o hacé clic para seleccionar</p>
               <p className="text-gray-500 text-sm">PNG, JPG, WEBP — máx. 10 MB</p>
             </div>
@@ -252,7 +253,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     Enviando correos...
                   </>
-                ) : '📤 Cargar QR y Enviar Correos'}
+                ) : <><Send className="w-4 h-4"/> Cargar QR y Enviar Correos</>}
               </button>
             </div>
           </div>
@@ -262,7 +263,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
       {/* Error */}
       {error && (
         <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-start gap-3 animate-fade-in">
-          <span className="text-2xl flex-shrink-0">❌</span>
+          <XCircle className="w-8 h-8 text-red-500 flex-shrink-0" />
           <div>
             <p className="text-red-400 font-semibold">Error</p>
             <p className="text-red-300 text-sm mt-0.5">{error}</p>
@@ -274,7 +275,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
       {resultado && (
         <div className="card animate-fade-in space-y-5">
           <h3 className="text-base font-semibold text-gray-200 flex items-center gap-2">
-            <span>📊</span> Resultado del Despacho
+            <BarChart3 className="w-5 h-5 text-primary-400" /> Resultado del Despacho
           </h3>
           <div className="grid grid-cols-3 gap-4">
             <div className="bg-surface-700/40 rounded-xl p-4 border border-gray-700/50 text-center">
@@ -283,11 +284,11 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
             </div>
             <div className="bg-emerald-500/10 rounded-xl p-4 border border-emerald-500/20 text-center">
               <p className="text-3xl font-black text-emerald-400">{resultado.enviados}</p>
-              <p className="text-xs text-emerald-500 mt-1 uppercase tracking-wider">✅ Enviados</p>
+              <p className="text-xs text-emerald-500 mt-1 uppercase tracking-wider flex items-center justify-center gap-1"><CheckCircle2 className="w-3 h-3"/> Enviados</p>
             </div>
             <div className="bg-red-500/10 rounded-xl p-4 border border-red-500/20 text-center">
               <p className="text-3xl font-black text-red-400">{resultado.bloqueados}</p>
-              <p className="text-xs text-red-500 mt-1 uppercase tracking-wider">🔒 Bloqueados</p>
+              <p className="text-xs text-red-500 mt-1 uppercase tracking-wider flex items-center justify-center gap-1"><Lock className="w-3 h-3"/> Bloqueados</p>
             </div>
           </div>
 
@@ -297,7 +298,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
                 onClick={() => setMostrarEnv(v => !v)}
                 className="flex items-center gap-2 text-sm text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
               >
-                <span className={`transition-transform duration-200 ${mostrarEnviados ? 'rotate-90' : ''}`}>▶</span>
+                <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${mostrarEnviados ? 'rotate-90' : ''}`} />
                 Ver {resultado.socios_enviados.length} socio{resultado.socios_enviados.length !== 1 ? 's' : ''} que recibieron el QR
               </button>
               {mostrarEnviados && (
@@ -331,7 +332,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
                 onClick={() => setMostrarBloq(v => !v)}
                 className="flex items-center gap-2 text-sm text-red-400 hover:text-red-300 font-medium transition-colors"
               >
-                <span className={`transition-transform duration-200 ${mostrarBloqueados ? 'rotate-90' : ''}`}>▶</span>
+                <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${mostrarBloqueados ? 'rotate-90' : ''}`} />
                 {resultado.socios_bloqueados.length} socio{resultado.socios_bloqueados.length !== 1 ? 's' : ''} bloqueado{resultado.socios_bloqueados.length !== 1 ? 's' : ''} por deuda
               </button>
               {mostrarBloqueados && (
@@ -361,8 +362,8 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
 
           {resultado.errores?.length > 0 && (
             <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4">
-              <p className="text-amber-400 font-semibold text-sm mb-2">
-                ⚠ {resultado.errores.length} envío{resultado.errores.length !== 1 ? 's' : ''} fallido{resultado.errores.length !== 1 ? 's' : ''}
+              <p className="text-amber-400 font-semibold text-sm mb-2 flex items-center gap-1">
+                <AlertTriangle className="w-4 h-4"/> {resultado.errores.length} envío{resultado.errores.length !== 1 ? 's' : ''} fallido{resultado.errores.length !== 1 ? 's' : ''}
               </p>
               <ul className="space-y-1">
                 {resultado.errores.map(s => (
@@ -472,7 +473,7 @@ export default function QREdificio() {
           <p className="text-gray-500 mt-1">Gestioná el código QR de acceso por sucursal.</p>
         </div>
         <div className="card flex flex-col items-center justify-center py-16 gap-3 text-gray-500">
-          <span className="text-5xl">🏢</span>
+          <Building2 className="w-12 h-12 text-gray-600 mb-2" />
           <p className="text-lg font-medium text-gray-400">No hay sucursales activas</p>
           <p className="text-sm">Creá al menos una sucursal en la sección <strong>Sucursales</strong> para poder gestionar los QR.</p>
         </div>
@@ -494,7 +495,7 @@ export default function QREdificio() {
       {/* Resumen de todas las sucursales */}
       <div className="card">
         <h2 className="text-base font-semibold text-gray-200 mb-4 flex items-center gap-2">
-          <span>🏢</span> Estado por Sucursal
+          <Building2 className="w-5 h-5 text-primary-400" /> Estado por Sucursal
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {sucursales.map(s => {
@@ -559,7 +560,7 @@ export default function QREdificio() {
           {/* Panel de la sucursal seleccionada */}
           <div>
             <h2 className="text-lg font-semibold text-gray-200 mb-4 flex items-center gap-2">
-              <span>🏢</span> {sucursalSeleccionada.nombre}
+              <Building2 className="w-6 h-6 text-primary-400" /> {sucursalSeleccionada.nombre}
             </h2>
             <PanelSucursal
               key={sucursalSeleccionada.id}

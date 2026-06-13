@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
+import { Users, CreditCard, UserCog, Dumbbell, ClipboardList } from 'lucide-react';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -95,15 +96,15 @@ export default function Dashboard() {
   }, []);
 
   const adminCards = [
-    { label: 'Socios Activos',  value: stats.socios,       icon: '👥', color: 'from-primary-600 to-primary-400' },
-    { label: 'Pagos del Mes', value: stats.pagos,      icon: '💳', color: 'from-emerald-600 to-emerald-400' },
-    { label: 'Personal Activo',     value: stats.entrenadores, icon: '🧑‍💼', color: 'from-amber-600 to-amber-400' },
+    { label: 'Socios Activos',  value: stats.socios,       icon: <Users className="w-8 h-8" />, color: 'from-primary-600 to-primary-400' },
+    { label: 'Pagos del Mes', value: stats.pagos,      icon: <CreditCard className="w-8 h-8" />, color: 'from-emerald-600 to-emerald-400' },
+    { label: 'Personal Activo',     value: stats.entrenadores, icon: <UserCog className="w-8 h-8" />, color: 'from-amber-600 to-amber-400' },
   ];
 
   const entrenadorCards = [
-    { label: 'Socios Activos (Gimnasio)',  value: stats.socios,       icon: '👥', color: 'from-primary-600 to-primary-400' },
-    { label: 'Mis Alumnos', value: stats.misAlumnos,      icon: '🏋️', color: 'from-emerald-600 to-emerald-400' },
-    { label: 'Plantillas de Rutinas',     value: stats.plantillas, icon: '📋', color: 'from-amber-600 to-amber-400' },
+    { label: 'Socios Activos (Gimnasio)',  value: stats.socios,       icon: <Users className="w-8 h-8" />, color: 'from-primary-600 to-primary-400' },
+    { label: 'Mis Alumnos', value: stats.misAlumnos,      icon: <Dumbbell className="w-8 h-8" />, color: 'from-emerald-600 to-emerald-400' },
+    { label: 'Plantillas de Rutinas',     value: stats.plantillas, icon: <ClipboardList className="w-8 h-8" />, color: 'from-amber-600 to-amber-400' },
   ];
 
   const cards = user?.rol === 'admin' ? adminCards : entrenadorCards;
@@ -131,7 +132,9 @@ export default function Dashboard() {
                   {card.value}
                 </p>
               </div>
-              <span className="text-4xl opacity-60 group-hover:opacity-100 transition-opacity">{card.icon}</span>
+              <div className="flex items-center justify-center opacity-60 group-hover:opacity-100 transition-opacity">
+                {card.icon}
+              </div>
             </div>
           </div>
         ))}

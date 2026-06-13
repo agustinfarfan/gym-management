@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
+import { AlertTriangle, Clock, Hourglass, CreditCard, ClipboardList, FileText, Check, Lock } from 'lucide-react';
 
 const estadoBadge = (estado) => {
   const map = { pendiente: 'badge-warning', confirmado: 'badge-success', rechazado: 'badge-danger', parcial: 'badge-warning' };
@@ -332,7 +333,7 @@ export default function Pagos() {
                                         </span>
                                       )}
                                       {c.monto_faltante <= 0 && (
-                                        <span className="text-emerald-400 font-medium">Completo ✓</span>
+                                        <span className="text-emerald-400 font-medium flex items-center gap-1">Completo <Check className="w-3 h-3"/></span>
                                       )}
                                     </div>
                                   </div>
@@ -389,7 +390,7 @@ export default function Pagos() {
                             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
                               (esVencido || esEnDeuda) ? 'bg-red-500/20 text-red-400' : esPorVencer ? 'bg-amber-500/20 text-amber-400' : esPagoIncompleto ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'
                             }`}>
-                              {esVencido ? '⚠ Vencida' : esEnDeuda ? '⚠ En Deuda' : esPorVencer ? '⏰ Por Vencer' : esPagoIncompleto ? '⏳ Pago Incompleto' : 'Pendiente'}
+                              {esVencido ? <span className="flex items-center gap-1"><AlertTriangle className="w-3 h-3"/> Vencida</span> : esEnDeuda ? <span className="flex items-center gap-1"><AlertTriangle className="w-3 h-3"/> En Deuda</span> : esPorVencer ? <span className="flex items-center gap-1"><Clock className="w-3 h-3"/> Por Vencer</span> : esPagoIncompleto ? <span className="flex items-center gap-1"><Hourglass className="w-3 h-3"/> Pago Incompleto</span> : 'Pendiente'}
                             </span>
                           </div>
 
@@ -447,7 +448,7 @@ export default function Pagos() {
                                 : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30'
                             }`}
                           >
-                            💳 Registrar Pago
+                            <span className="flex items-center justify-center gap-2"><CreditCard className="w-4 h-4"/> Registrar Pago</span>
                           </button>
                         </div>
                       );
@@ -478,7 +479,7 @@ export default function Pagos() {
                 actions={(row) => (
                   <>
                     {row.observaciones && (
-                      <button onClick={() => setShowObsModal(row)} className="text-sky-400 hover:text-sky-300 text-sm font-medium" title="Ver observación">📝 Obs.</button>
+                      <button onClick={() => setShowObsModal(row)} className="text-sky-400 hover:text-sky-300 text-sm font-medium flex items-center gap-1" title="Ver observación"><FileText className="w-4 h-4"/> Obs.</button>
                     )}
                     {(row.estado === 'pendiente' || row.estado === 'parcial') && (
                       <>
@@ -525,7 +526,7 @@ export default function Pagos() {
               {socioInfo && socioInfo.plan_precio > 0 && (
                 <div className="bg-surface-800/60 border border-gray-700/50 rounded-lg p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-gray-200">📋 {socioInfo.plan_nombre}</span>
+                    <span className="text-sm font-semibold text-gray-200 flex items-center gap-2"><ClipboardList className="w-4 h-4"/> {socioInfo.plan_nombre}</span>
                     <span className="text-xs text-gray-400">
                       Precio plan: <span className="text-primary-400 font-semibold">${Number(socioInfo.plan_precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
                     </span>
@@ -546,7 +547,7 @@ export default function Pagos() {
                     {socioInfo.monto_faltante > 0 ? (
                       <span className="text-orange-400">Faltante: ${Number(socioInfo.monto_faltante).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
                     ) : (
-                      <span className="text-emerald-400">Cuota completa ✓ (nuevo periodo)</span>
+                      <span className="text-emerald-400 flex items-center gap-1"><Check className="w-3 h-3"/> Cuota completa (nuevo periodo)</span>
                     )}
                   </div>
                 </div>
@@ -567,7 +568,7 @@ export default function Pagos() {
                 </div>
               </div>
               <div>
-                <label className="label">Fecha de Vencimiento {fechaVencLocked && <span className="text-xs text-amber-400 ml-1">🔒 Cuota en curso</span>}</label>
+                <label className="label flex items-center gap-2">Fecha de Vencimiento {fechaVencLocked && <span className="text-xs text-amber-400 ml-1 flex items-center gap-1"><Lock className="w-3 h-3"/> Cuota en curso</span>}</label>
                 <input
                   type="date"
                   className={`input-field ${fechaVencLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
@@ -595,7 +596,7 @@ export default function Pagos() {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
           <div className="card w-full max-w-md p-5 animate-fade-in">
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-lg font-semibold text-gray-100">📝 Observación del Pago #{showObsModal.id}</h2>
+              <h2 className="text-lg font-semibold text-gray-100 flex items-center gap-2"><FileText className="w-5 h-5"/> Observación del Pago #{showObsModal.id}</h2>
               <button onClick={() => setShowObsModal(null)} className="text-gray-400 hover:text-white text-xl">&times;</button>
             </div>
             <div className="bg-surface-800 border border-gray-700/50 rounded-lg p-4 mb-2">

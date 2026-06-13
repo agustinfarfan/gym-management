@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
+import { CalendarDays, Flag } from 'lucide-react';
 
 export default function Rutinas() {
   const [activeTab, setActiveTab] = useState('plantillas');
@@ -435,8 +436,8 @@ export default function Rutinas() {
             
             {viewing.socio_id && (viewing.fecha_inicio || viewing.fecha_fin) && (
               <div className="flex gap-6 text-sm text-gray-400 mb-6 bg-surface-900/50 p-4 rounded-lg border border-gray-700/50">
-                {viewing.fecha_inicio && <span><strong className="text-gray-300">📅 Inicio:</strong> {viewing.fecha_inicio}</span>}
-                {viewing.fecha_fin && <span><strong className="text-gray-300">🏁 Fin:</strong> {viewing.fecha_fin}</span>}
+                {viewing.fecha_inicio && <span><strong className="text-gray-300 inline-flex items-center gap-1"><CalendarDays className="w-4 h-4"/> Inicio:</strong> {viewing.fecha_inicio}</span>}
+                {viewing.fecha_fin && <span><strong className="text-gray-300 inline-flex items-center gap-1"><Flag className="w-4 h-4"/> Fin:</strong> {viewing.fecha_fin}</span>}
               </div>
             )}
 

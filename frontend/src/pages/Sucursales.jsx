@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
+import { Pencil, Trash2 } from 'lucide-react';
 
 const emptyForm = { nombre: '', direccion: '', telefono: '', activo: true };
 
@@ -154,16 +155,16 @@ export default function Sucursales() {
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => openEdit(row)}
-                className="btn-secondary py-1 px-3 text-sm"
+                className="btn-secondary py-1 px-3 text-sm flex items-center gap-1"
               >
-                ✏️ Editar
+                <Pencil className="w-4 h-4"/> Editar
               </button>
               {row.activo && (
                 <button
                   onClick={() => handleBaja(row.id)}
-                  className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-1 px-3 rounded text-sm transition-colors"
+                  className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-1 px-3 rounded text-sm transition-colors flex items-center gap-1"
                 >
-                  🗑️ Dar de baja
+                  <Trash2 className="w-4 h-4"/> Dar de baja
                 </button>
               )}
             </div>

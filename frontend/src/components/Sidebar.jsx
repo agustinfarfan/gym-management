@@ -1,17 +1,18 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { LayoutDashboard, Users, CreditCard, Dumbbell, UserCog, Building2, Smartphone, FolderSync, Settings, BicepsFlexed, LogOut, ClipboardList } from 'lucide-react';
 
 const navItems = [
-  { to: '/',             label: 'Dashboard',     icon: '📊' },
-  { to: '/socios',       label: 'Socios',        icon: '👥' },
-  { to: '/pagos',        label: 'Pagos',         icon: '💳' },
-  { to: '/rutinas',      label: 'Rutinas',       icon: '🏋️' },
-  { to: '/personal',     label: 'Personal',      icon: '🧑‍🏫' },
-  { to: '/clases',       label: 'Clases',        icon: '📋' },
-  { to: '/sucursales',   label: 'Sucursales',    icon: '🏢', adminOnly: true },
-  { to: '/qr-edificio',  label: 'QR Edificio',   icon: '📲' },
-  { to: '/migracion',    label: 'Migración',     icon: '📂' },
-  { to: '/configuracion',label: 'Configuración', icon: '⚙️' },
+  { to: '/',             label: 'Dashboard',     icon: <LayoutDashboard className="w-5 h-5" /> },
+  { to: '/socios',       label: 'Socios',        icon: <Users className="w-5 h-5" /> },
+  { to: '/pagos',        label: 'Pagos',         icon: <CreditCard className="w-5 h-5" /> },
+  { to: '/rutinas',      label: 'Rutinas',       icon: <Dumbbell className="w-5 h-5" /> },
+  { to: '/personal',     label: 'Personal',      icon: <UserCog className="w-5 h-5" /> },
+  { to: '/clases',       label: 'Clases',        icon: <ClipboardList className="w-5 h-5" /> },
+  { to: '/sucursales',   label: 'Sucursales',    icon: <Building2 className="w-5 h-5" />, adminOnly: true },
+  { to: '/qr-edificio',  label: 'QR Edificio',   icon: <Smartphone className="w-5 h-5" /> },
+  { to: '/migracion',    label: 'Migración',     icon: <FolderSync className="w-5 h-5" /> },
+  { to: '/configuracion',label: 'Configuración', icon: <Settings className="w-5 h-5" /> },
 ];
 
 export default function Sidebar() {
@@ -21,8 +22,9 @@ export default function Sidebar() {
     <aside className="fixed left-0 top-0 h-screen w-64 bg-surface-800/80 backdrop-blur-md border-r border-gray-700/50 flex flex-col z-40">
       {/* Logo */}
       <div className="p-6 border-b border-gray-700/50">
-        <h1 className="text-xl font-bold bg-gradient-to-r from-primary-400 to-primary-300 bg-clip-text text-transparent">
-          💪 GymManager
+        <h1 className="text-xl font-bold text-transparent flex items-center gap-2">
+          <BicepsFlexed className="w-6 h-6 text-primary-400" />
+          <span className="bg-gradient-to-r from-primary-400 to-primary-300 bg-clip-text">GymManager</span>
         </h1>
         <p className="text-xs text-gray-500 mt-1">Sistema de Gestión</p>
       </div>
@@ -50,7 +52,7 @@ export default function Sidebar() {
               }`
             }
           >
-            <span className="text-lg">{item.icon}</span>
+            <span className="text-lg flex items-center justify-center">{item.icon}</span>
             {item.label}
           </NavLink>
         ))}
@@ -69,9 +71,9 @@ export default function Sidebar() {
         </div>
         <button
           onClick={logout}
-          className="w-full text-left text-sm text-gray-400 hover:text-red-400 transition-colors px-2 py-1.5 rounded hover:bg-red-500/10"
+          className="w-full text-left text-sm text-gray-400 hover:text-red-400 transition-colors px-2 py-1.5 rounded hover:bg-red-500/10 flex items-center gap-2"
         >
-          ↩ Cerrar sesión
+          <LogOut className="w-4 h-4" /> Cerrar sesión
         </button>
       </div>
     </aside>
