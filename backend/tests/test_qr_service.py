@@ -432,7 +432,7 @@ def test_enviar_mail_deshabilitado_retorna_true():
 
 
 def test_enviar_mail_habilitado_llama_smtp(tmp_path):
-    """Con SMTP_ENABLED=True debe invocar smtplib.SMTP con los parámetros correctos."""
+    """Con SMTP_ENABLED=True y puerto 587 debe invocar smtplib.SMTP con los parámetros correctos y timeout."""
     qr_file = tmp_path / "qr.png"
     qr_file.write_bytes(b"\x89PNG\r\n" + b"\x00" * 50)
 
@@ -460,7 +460,39 @@ def test_enviar_mail_habilitado_llama_smtp(tmp_path):
         )
 
     assert resultado is True
-    mock_smtp_cls.assert_called_once_with("smtp.gmail.com", 587)
+    mock_smtp_cls.assert_called_once_with("smtp.gmail.com", 587, timeout=10)
+
+
+def test_enviar_mail_habilitado_ssl_llama_smtp_ssl(tmp_path):
+    """Con SMTP_ENABLED=True y puerto 465 debe invocar smtplib.SMTP_SSL con los parámetros correctos."""
+    qr_file = tmp_path / "qr.png"
+    qr_file.write_bytes(b"\x89PNG\r\n" + b"\x00" * 50)
+
+    mock_settings = MagicMock()
+    mock_settings.SMTP_ENABLED = True
+    mock_settings.SMTP_HOST = "smtp.gmail.com"
+    mock_settings.SMTP_PORT = 465
+    mock_settings.SMTP_USER = "gym@gmail.com"
+    mock_settings.SMTP_PASSWORD = "secret"
+    mock_settings.SMTP_FROM = "gym@gmail.com"
+
+    mock_smtp_instance = MagicMock()
+    mock_smtp_context = MagicMock()
+    mock_smtp_context.__enter__ = MagicMock(return_value=mock_smtp_instance)
+    mock_smtp_context.__exit__ = MagicMock(return_value=False)
+
+    with patch("app.services.qr_service.get_settings", return_value=mock_settings), \
+         patch("smtplib.SMTP_SSL", return_value=mock_smtp_context) as mock_smtp_ssl_cls:
+
+        resultado = qr_service.enviar_qr_por_mail(
+            socio_email="socio@test.com",
+            socio_nombre="Juan Pérez",
+            ruta_imagen=str(qr_file),
+            sucursal_nombre="Sede Sur",
+        )
+
+    assert resultado is True
+    mock_smtp_ssl_cls.assert_called_once_with("smtp.gmail.com", 465, timeout=10)
 
 
 def test_enviar_mail_habilitado_retorna_false_en_excepcion(tmp_path):
