@@ -23,6 +23,8 @@ async def registrar_pago(
 async def listar_pagos(
     socio_id: Optional[int] = Query(None),
     estado: Optional[str] = Query(None),
+    metodo_pago: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
     fecha_desde: Optional[date] = Query(None),
     fecha_hasta: Optional[date] = Query(None),
     skip: int = Query(0, ge=0),
@@ -31,7 +33,7 @@ async def listar_pagos(
     _current_user=Depends(require_admin_role),
 ):
     return pago_service.obtener_pagos(
-        db, socio_id, estado, fecha_desde, fecha_hasta, skip, limit
+        db, socio_id, estado, metodo_pago, search, fecha_desde, fecha_hasta, skip, limit
     )
 
 

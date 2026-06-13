@@ -110,6 +110,7 @@ def obtener_socios(
     sucursal_id: Optional[int] = None,
     search: Optional[str] = None,
     estado_cuenta: Optional[str] = None,
+    plan_id: Optional[int] = None,
     skip: int = 0,
     limit: int = 100,
 ) -> list[Socio]:
@@ -120,6 +121,8 @@ def obtener_socios(
         query = query.filter(Socio.estado_cuenta == estado_cuenta)
     if sucursal_id:
         query = query.filter(Socio.sucursal_id == sucursal_id)
+    if plan_id:
+        query = query.filter(Socio.plan_id == plan_id)
     if search:
         query = query.filter(
             or_(

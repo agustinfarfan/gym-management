@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
-import { AlertTriangle, Clock, Hourglass, CreditCard, ClipboardList, FileText, Check, Lock } from 'lucide-react';
+import { AlertTriangle, Clock, Hourglass, CreditCard, ClipboardList, FileText, Check, Lock, SlidersHorizontal, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 
 const estadoBadge = (estado) => {
   const map = { pendiente: 'badge-warning', confirmado: 'badge-success', rechazado: 'badge-danger', parcial: 'badge-warning' };
@@ -28,13 +28,24 @@ export default function Pagos() {
   const [form, setForm] = useState(emptyForm);
   const [planForm, setPlanForm] = useState(emptyPlanForm);
   const [filtroEstado, setFiltroEstado] = useState('');
+  const [search, setSearch] = useState('');
+  const [filtroMetodo, setFiltroMetodo] = useState('');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [socioInfo, setSocioInfo] = useState(null); // info del socio seleccionado en el modal
   const [fechaVencLocked, setFechaVencLocked] = useState(false); // true cuando la cuota está incompleta
 
   const fetchPagos = async () => {
     setLoading(true);
     try {
-      const params = filtroEstado ? { estado: filtroEstado } : {};
+      const params = {};
+      if (filtroEstado) params.estado = filtroEstado;
+      if (search) params.search = search;
+      if (filtroMetodo) params.metodo_pago = filtroMetodo;
+      if (fechaDesde) params.fecha_desde = fechaDesde;
+      if (fechaHasta) params.fecha_hasta = fechaHasta;
+      
       const res = await api.get('/pagos/', { params });
       setPagos(res.data);
     } catch { /* handle */ }
@@ -87,7 +98,7 @@ export default function Pagos() {
     } else if (activeTab === 'planes') {
       fetchPlanes();
     }
-  }, [activeTab, filtroEstado]);
+  }, [activeTab, filtroEstado, search, filtroMetodo, fechaDesde, fechaHasta]);
 
   // ── Auto-fill al seleccionar socio ──
   const handleSocioSelection = (socioId) => {
@@ -461,17 +472,81 @@ export default function Pagos() {
               <div className="flex items-center gap-3 mb-4">
                 <h2 className="text-lg font-semibold text-gray-200">Historial de Pagos</h2>
               </div>
-              <div className="flex gap-3 mb-6">
-                {['', 'pendiente', 'confirmado', 'parcial', 'rechazado'].map((e) => (
+              <div className="mb-6 flex flex-col gap-4">
+                <div className="flex gap-2">
+                  <input
+                    type="text" placeholder="Buscar por nombre o DNI de socio..."
+                    value={search} onChange={(e) => setSearch(e.target.value)}
+                    className="input-field flex-grow"
+                  />
                   <button
-                    key={e} onClick={() => setFiltroEstado(e)}
-                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                      filtroEstado === e ? 'bg-primary-600 text-white' : 'bg-surface-700 text-gray-400 hover:text-gray-200'
-                    }`}
+                    onClick={() => setShowFilters(!showFilters)}
+                    className={`btn-secondary flex items-center gap-2 whitespace-nowrap transition-all ${showFilters ? 'bg-surface-700 text-primary-400 border-primary-500/50' : ''}`}
                   >
-                    {e === '' ? 'Todos' : e === 'parcial' ? 'Parcial' : e.charAt(0).toUpperCase() + e.slice(1)}
+                    <SlidersHorizontal className="w-4 h-4" />
+                    <span className="hidden sm:inline">Filtros</span>
+                    {showFilters ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
-                ))}
+                </div>
+
+                <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-surface-800 p-4 rounded-lg border border-gray-700/50 transition-all duration-300 overflow-hidden ${showFilters ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0 py-0 border-transparent'}`}>
+                  <div>
+                    <label className="label text-xs">Estado</label>
+                    <select
+                      className="input-field"
+                      value={filtroEstado}
+                      onChange={(e) => setFiltroEstado(e.target.value)}
+                    >
+                      <option value="">Todos los Estados</option>
+                      <option value="pendiente">Pendiente</option>
+                      <option value="confirmado">Confirmado</option>
+                      <option value="parcial">Parcial</option>
+                      <option value="rechazado">Rechazado</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label text-xs">Método de Pago</label>
+                    <select
+                      className="input-field"
+                      value={filtroMetodo}
+                      onChange={(e) => setFiltroMetodo(e.target.value)}
+                    >
+                      <option value="">Todos</option>
+                      <option value="efectivo">Efectivo</option>
+                      <option value="transferencia">Transferencia</option>
+                      <option value="tarjeta">Tarjeta</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label text-xs">Fecha Desde</label>
+                    <input
+                      type="date"
+                      className="input-field"
+                      value={fechaDesde}
+                      onChange={(e) => setFechaDesde(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="label text-xs">Fecha Hasta</label>
+                    <input
+                      type="date"
+                      className="input-field"
+                      value={fechaHasta}
+                      onChange={(e) => setFechaHasta(e.target.value)}
+                    />
+                  </div>
+
+                  {(search || filtroEstado || filtroMetodo || fechaDesde || fechaHasta) && (
+                    <div className="col-span-1 sm:col-span-2 md:col-span-4 flex justify-end">
+                      <button
+                        onClick={() => { setSearch(''); setFiltroEstado(''); setFiltroMetodo(''); setFechaDesde(''); setFechaHasta(''); }}
+                        className="text-red-400 hover:bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20 text-sm whitespace-nowrap transition-colors flex items-center gap-2"
+                      >
+                        <Trash2 className="w-4 h-4" /> Limpiar Filtros
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
               <DataTable
                 columns={columnsPagos} data={pagos} loading={loading}

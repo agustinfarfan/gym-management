@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 
 const emptyForm = { nombre: '', direccion: '', telefono: '', activo: true };
 
@@ -15,6 +15,7 @@ export default function Sucursales() {
 
   const [search, setSearch] = useState('');
   const [activoFilter, setActivoFilter] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
 
   const isAdmin = (() => {
     const token = localStorage.getItem('token');
@@ -116,33 +117,52 @@ export default function Sucursales() {
         </div>
 
         {/* Filtros */}
-        <div className="mb-6 flex flex-wrap gap-4 items-center">
-          <input
-            id="input-search-sucursales"
-            type="text"
-            placeholder="Buscar por nombre o dirección..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input-field max-w-md flex-grow"
-          />
-          <select
-            id="select-estado-sucursales"
-            className="input-field max-w-[200px]"
-            value={activoFilter}
-            onChange={(e) => setActivoFilter(e.target.value)}
-          >
-            <option value="">Todos los estados</option>
-            <option value="true">Activas</option>
-            <option value="false">Inactivas</option>
-          </select>
-          {(search || activoFilter !== '') && (
+        <div className="mb-6 flex flex-col gap-4">
+          <div className="flex gap-2">
+            <input
+              id="input-search-sucursales"
+              type="text"
+              placeholder="Buscar por nombre o dirección..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input-field flex-grow"
+            />
             <button
-              onClick={() => { setSearch(''); setActivoFilter(''); }}
-              className="text-red-400 hover:bg-red-500/10 px-3 py-2 rounded border border-red-500/20 text-sm whitespace-nowrap transition-colors"
+              onClick={() => setShowFilters(!showFilters)}
+              className={`btn-secondary flex items-center gap-2 whitespace-nowrap transition-all ${showFilters ? 'bg-surface-700 text-primary-400 border-primary-500/50' : ''}`}
             >
-              Limpiar Filtros
+              <SlidersHorizontal className="w-4 h-4" />
+              <span className="hidden sm:inline">Filtros</span>
+              {showFilters ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
-          )}
+          </div>
+
+          <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-surface-800 p-4 rounded-lg border border-gray-700/50 transition-all duration-300 overflow-hidden ${showFilters ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0 py-0 border-transparent'}`}>
+            <div>
+              <label className="label text-xs">Estado</label>
+              <select
+                id="select-estado-sucursales"
+                className="input-field"
+                value={activoFilter}
+                onChange={(e) => setActivoFilter(e.target.value)}
+              >
+                <option value="">Todos los estados</option>
+                <option value="true">Activas</option>
+                <option value="false">Inactivas</option>
+              </select>
+            </div>
+
+            {(search || activoFilter !== '') && (
+              <div className="col-span-1 sm:col-span-2 md:col-span-4 flex justify-end">
+                <button
+                  onClick={() => { setSearch(''); setActivoFilter(''); }}
+                  className="text-red-400 hover:bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20 text-sm whitespace-nowrap transition-colors flex items-center gap-2"
+                >
+                  <Trash2 className="w-4 h-4" /> Limpiar Filtros
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Tabla */}

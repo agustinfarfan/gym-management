@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import func as sql_func
+from sqlalchemy import func as sql_func, or_
 from typing import Optional
 from datetime import date
 from decimal import Decimal
@@ -118,12 +118,23 @@ def obtener_pagos(
     db: Session,
     socio_id: Optional[int] = None,
     estado: Optional[str] = None,
+    metodo_pago: Optional[str] = None,
+    search: Optional[str] = None,
     fecha_desde: Optional[date] = None,
     fecha_hasta: Optional[date] = None,
     skip: int = 0,
     limit: int = 100,
 ) -> list[Pago]:
     query = db.query(Pago)
+    if search:
+        query = query.join(Socio).filter(
+            or_(
+                Socio.nombre.ilike(f"{search}%"),
+                Socio.apellido.ilike(f"{search}%"),
+                Socio.dni.ilike(f"{search}%"),
+                Socio.email.ilike(f"{search}%"),
+            )
+        )
     if socio_id:
         query = query.filter(Pago.socio_id == socio_id)
     if estado:
@@ -132,6 +143,8 @@ def obtener_pagos(
         query = query.filter(Pago.fecha_pago >= fecha_desde)
     if fecha_hasta:
         query = query.filter(Pago.fecha_pago <= fecha_hasta)
+    if metodo_pago:
+        query = query.filter(Pago.metodo_pago == metodo_pago)
     return query.order_by(Pago.fecha_pago.desc()).offset(skip).limit(limit).all()
 
 

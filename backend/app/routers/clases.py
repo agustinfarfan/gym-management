@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
-from typing import List
 
 from app.utils.dependencies import get_db
 from app.models.clase import Clase
@@ -13,8 +13,14 @@ from app.schemas.socio import SocioResponse
 router = APIRouter()
 
 @router.get("/", response_model=List[ClaseResponse])
-def get_clases(db: Session = Depends(get_db)):
-    clases = db.query(Clase).all()
+def get_clases(
+    profesor_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db)
+):
+    query = db.query(Clase)
+    if profesor_id:
+        query = query.filter(Clase.profesor_id == profesor_id)
+    clases = query.all()
     # Calcular inscriptos para cada clase
     for clase in clases:
         clase.inscriptos_count = len(clase.socios)

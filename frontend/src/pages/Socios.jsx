@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
-import { Pencil, Trash2, AlertTriangle, CreditCard, CheckCircle2 } from 'lucide-react';
+import { Pencil, Trash2, AlertTriangle, CreditCard, CheckCircle2, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 
 const estadoBadge = (estado) => {
   const map = { activo: 'badge-success', inactivo: 'badge-danger', suspendido: 'badge-warning' };
@@ -34,6 +34,8 @@ export default function Socios() {
   const [estadoCuentaFilter, setEstadoCuentaFilter] = useState('');
   const [estadoFilter, setEstadoFilter] = useState('');
   const [sucursalFilter, setSucursalFilter] = useState('');
+  const [planFilter, setPlanFilter] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   
   // Clases state
   const [showClasesModal, setShowClasesModal] = useState(false);
@@ -48,6 +50,7 @@ export default function Socios() {
       if (estadoCuentaFilter) params.estado_cuenta = estadoCuentaFilter;
       if (estadoFilter) params.estado = estadoFilter;
       if (sucursalFilter) params.sucursal_id = sucursalFilter;
+      if (planFilter) params.plan_id = planFilter;
       const res = await api.get('/socios/', { params });
       setSocios(res.data);
     } catch { /* handle */ }
@@ -75,7 +78,7 @@ export default function Socios() {
     } catch { /* handle */ }
   };
 
-  useEffect(() => { fetchSocios(); }, [search, estadoCuentaFilter, estadoFilter, sucursalFilter]);
+  useEffect(() => { fetchSocios(); }, [search, estadoCuentaFilter, estadoFilter, sucursalFilter, planFilter]);
   useEffect(() => { fetchPlanes(); fetchSucursales(); fetchEntrenadores(); }, []);
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setError(null); setShowModal(true); };
@@ -306,60 +309,86 @@ export default function Socios() {
         </div>
 
         {/* Filters */}
-        <div className="mb-6 flex flex-wrap gap-4 items-center">
-          <input
-            type="text" placeholder="Buscar por nombre, DNI o email..."
-            value={search} onChange={(e) => setSearch(e.target.value)}
-            className="input-field max-w-md flex-grow"
-          />
-          <div className="mb-6 max-w-md relative">
-            <label className="label">Estado de Pago</label>
-            <select
-              className="input-field max-w-[200px]"
-              value={estadoCuentaFilter}
-              onChange={(e) => setEstadoCuentaFilter(e.target.value)}
+        <div className="mb-6 flex flex-col gap-4">
+          <div className="flex gap-2">
+            <input
+              type="text" placeholder="Buscar por nombre, DNI o email..."
+              value={search} onChange={(e) => setSearch(e.target.value)}
+              className="input-field flex-grow"
+            />
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className={`btn-secondary flex items-center gap-2 whitespace-nowrap transition-all ${showFilters ? 'bg-surface-700 text-primary-400 border-primary-500/50' : ''}`}
             >
-              <option value="">Todos los Estados</option>
-              <option value="Al día">Al Día</option>
-              <option value="Por vencer">Por Vencer</option>
-              <option value="Pago Incompleto">Pago Incompleto</option>
-              <option value="Vencida">Vencida</option>
-              <option value="En Deuda">En Deuda</option>
-            </select>
-          </div>
-          <div className="mb-6 max-w-md relative">
-            <label className="label">Estado de Socio</label>
-            <select
-              className="input-field max-w-[200px]"
-              value={estadoFilter}
-              onChange={(e) => setEstadoFilter(e.target.value)}
-            >
-              <option value="">Todos (Estado Socio)</option>
-              <option value="activo">Activo</option>
-              <option value="inactivo">Inactivo</option>
-              <option value="suspendido">Suspendido</option>
-            </select>
+              <SlidersHorizontal className="w-4 h-4" />
+              <span className="hidden sm:inline">Filtros</span>
+              {showFilters ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
           </div>
 
-          <div className="mb-6 max-w-md relative">
-            <label className="label">Sucursal</label>
-            <select
-              className="input-field max-w-[200px]"
-              value={sucursalFilter}
-              onChange={(e) => setSucursalFilter(e.target.value)}
-            >
-              <option value="">Todas las Sucursales</option>
-              {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-            </select>
+          <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-surface-800 p-4 rounded-lg border border-gray-700/50 transition-all duration-300 overflow-hidden ${showFilters ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0 py-0 border-transparent'}`}>
+            <div>
+              <label className="label text-xs">Estado de Pago</label>
+              <select
+                className="input-field"
+                value={estadoCuentaFilter}
+                onChange={(e) => setEstadoCuentaFilter(e.target.value)}
+              >
+                <option value="">Todos los Estados</option>
+                <option value="Al día">Al Día</option>
+                <option value="Por vencer">Por Vencer</option>
+                <option value="Pago Incompleto">Pago Incompleto</option>
+                <option value="Vencida">Vencida</option>
+                <option value="En Deuda">En Deuda</option>
+              </select>
+            </div>
+            <div>
+              <label className="label text-xs">Estado de Socio</label>
+              <select
+                className="input-field"
+                value={estadoFilter}
+                onChange={(e) => setEstadoFilter(e.target.value)}
+              >
+                <option value="">Todos (Estado Socio)</option>
+                <option value="activo">Activo</option>
+                <option value="inactivo">Inactivo</option>
+                <option value="suspendido">Suspendido</option>
+              </select>
+            </div>
+            <div>
+              <label className="label text-xs">Sucursal</label>
+              <select
+                className="input-field"
+                value={sucursalFilter}
+                onChange={(e) => setSucursalFilter(e.target.value)}
+              >
+                <option value="">Todas las Sucursales</option>
+                {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label text-xs">Plan de Cuota</label>
+              <select
+                className="input-field"
+                value={planFilter}
+                onChange={(e) => setPlanFilter(e.target.value)}
+              >
+                <option value="">Todos los Planes</option>
+                {planes.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </select>
+            </div>
+
+            {(search || estadoCuentaFilter || estadoFilter || sucursalFilter || planFilter) && (
+              <div className="col-span-1 sm:col-span-2 md:col-span-4 flex justify-end">
+                <button
+                  onClick={() => { setSearch(''); setEstadoCuentaFilter(''); setEstadoFilter(''); setSucursalFilter(''); setPlanFilter(''); }}
+                  className="text-red-400 hover:bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20 text-sm whitespace-nowrap transition-colors flex items-center gap-2"
+                >
+                  <Trash2 className="w-4 h-4" /> Limpiar Filtros
+                </button>
+              </div>
+            )}
           </div>
-          {(search || estadoCuentaFilter || estadoFilter || sucursalFilter) && (
-            <button
-              onClick={() => { setSearch(''); setEstadoCuentaFilter(''); setEstadoFilter(''); setSucursalFilter(''); }}
-              className="text-red-400 hover:bg-red-500/10 px-3 py-2 rounded border border-red-500/20 text-sm whitespace-nowrap transition-colors"
-            >
-              Limpiar Filtros
-            </button>
-          )}
         </div>
 
         <DataTable

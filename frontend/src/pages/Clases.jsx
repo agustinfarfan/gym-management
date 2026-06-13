@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
+import { SlidersHorizontal, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 
 const emptyForm = { especialidad: '', profesor_id: '', cupo_maximo: '' };
 
@@ -12,6 +13,8 @@ export default function Clases() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState('');
+  const [profesorFilter, setProfesorFilter] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   
   // Modal Alumnos
   const [showSociosModal, setShowSociosModal] = useState(false);
@@ -27,7 +30,9 @@ export default function Clases() {
   const fetchClases = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/clases/');
+      const params = {};
+      if (profesorFilter) params.profesor_id = profesorFilter;
+      const res = await api.get('/clases/', { params });
       setClases(res.data);
     } catch { /* handle error */ }
     setLoading(false);
@@ -42,6 +47,9 @@ export default function Clases() {
 
   useEffect(() => {
     fetchClases();
+  }, [profesorFilter]);
+
+  useEffect(() => {
     fetchEntrenadores();
   }, []);
 
@@ -148,12 +156,49 @@ export default function Clases() {
           <button onClick={openCreate} className="btn-primary">+ Nueva Clase</button>
         </div>
 
-        <div className="mb-6">
-          <input
-            type="text" placeholder="Buscar por especialidad o profesor..."
-            value={search} onChange={(e) => setSearch(e.target.value)}
-            className="input-field max-w-md"
-          />
+        <div className="mb-6 flex flex-col gap-4">
+          <div className="flex gap-2">
+            <input
+              type="text" placeholder="Buscar por especialidad o profesor..."
+              value={search} onChange={(e) => setSearch(e.target.value)}
+              className="input-field flex-grow"
+            />
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className={`btn-secondary flex items-center gap-2 whitespace-nowrap transition-all ${showFilters ? 'bg-surface-700 text-primary-400 border-primary-500/50' : ''}`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              <span className="hidden sm:inline">Filtros</span>
+              {showFilters ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
+          </div>
+
+          <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-surface-800 p-4 rounded-lg border border-gray-700/50 transition-all duration-300 overflow-hidden ${showFilters ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0 py-0 border-transparent'}`}>
+            <div>
+              <label className="label text-xs">Profesor Titular</label>
+              <select 
+                className="input-field"
+                value={profesorFilter}
+                onChange={(e) => setProfesorFilter(e.target.value)}
+              >
+                <option value="">Todos los Profesores</option>
+                {entrenadores.map(e => (
+                  <option key={e.id} value={e.id}>{e.nombre} {e.apellido}</option>
+                ))}
+              </select>
+            </div>
+
+            {(search || profesorFilter) && (
+              <div className="col-span-1 sm:col-span-2 md:col-span-4 flex justify-end">
+                <button 
+                  onClick={() => { setSearch(''); setProfesorFilter(''); }}
+                  className="text-red-400 hover:bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20 text-sm whitespace-nowrap transition-colors flex items-center gap-2"
+                >
+                  <Trash2 className="w-4 h-4" /> Limpiar Filtros
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <DataTable

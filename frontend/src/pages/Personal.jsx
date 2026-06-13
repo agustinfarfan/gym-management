@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 
 const emptyForm = { nombre: '', apellido: '', email: '', password: '', telefono: '', dni: '', rol: 'entrenador', activo: true, legajo: '', especialidades: '' };
 
@@ -19,6 +19,9 @@ export default function Entrenadores() {
   const [estadoFilter, setEstadoFilter] = useState('');
   const [rolFilter, setRolFilter] = useState('');
   const [especialidadFilter, setEspecialidadFilter] = useState('');
+  const [sucursalFilter, setSucursalFilter] = useState('');
+  const [sucursales, setSucursales] = useState([]);
+  const [showFilters, setShowFilters] = useState(false);
 
   const isAdmin = (() => {
     const token = localStorage.getItem('token');
@@ -37,10 +40,18 @@ export default function Entrenadores() {
       if (estadoFilter) params.estado = estadoFilter;
       if (rolFilter) params.rol = rolFilter;
       if (especialidadFilter) params.especialidad = especialidadFilter;
+      if (sucursalFilter) params.sucursal_id = sucursalFilter;
       const res = await api.get('/admin/', { params });
       setAdmins(res.data);
     } catch { /* handle */ }
     setLoading(false);
+  };
+
+  const fetchSucursales = async () => {
+    try {
+      const res = await api.get('/sucursales/');
+      setSucursales(res.data);
+    } catch { /* handle */ }
   };
 
   const fetchEspecialidades = async () => {
@@ -50,8 +61,8 @@ export default function Entrenadores() {
     } catch { /* handle */ }
   };
 
-  useEffect(() => { fetchAdmins(); }, [search, estadoFilter, rolFilter, especialidadFilter]);
-  useEffect(() => { fetchEspecialidades(); }, []);
+  useEffect(() => { fetchAdmins(); }, [search, estadoFilter, rolFilter, especialidadFilter, sucursalFilter]);
+  useEffect(() => { fetchEspecialidades(); fetchSucursales(); }, []);
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
   const openEdit = (a) => {
@@ -127,48 +138,84 @@ export default function Entrenadores() {
       </div>
 
       {/* Filters */}
-      <div className="mb-6 flex flex-wrap gap-4 items-center">
-        <input
-          type="text" placeholder="Buscar por nombre, DNI o email..."
-          value={search} onChange={(e) => setSearch(e.target.value)}
-          className="input-field max-w-md flex-grow"
-        />
-        <select 
-          className="input-field max-w-[200px]"
-          value={estadoFilter}
-          onChange={(e) => setEstadoFilter(e.target.value)}
-        >
-          <option value="">Todos los Estados</option>
-          <option value="activo">Activo</option>
-          <option value="inactivo">Inactivo</option>
-        </select>
-        <select 
-          className="input-field max-w-[200px]"
-          value={rolFilter}
-          onChange={(e) => setRolFilter(e.target.value)}
-        >
-          <option value="">Todos los Roles</option>
-          <option value="entrenador">Entrenador</option>
-          <option value="admin">Administrador</option>
-        </select>
-        <select 
-          className="input-field max-w-[200px]"
-          value={especialidadFilter}
-          onChange={(e) => setEspecialidadFilter(e.target.value)}
-        >
-          <option value="">Todas las Especialidades</option>
-          {allEspecialidades.map(esp => (
-            <option key={esp} value={esp}>{esp}</option>
-          ))}
-        </select>
-        {(search || estadoFilter || rolFilter || especialidadFilter) && (
-          <button 
-            onClick={() => { setSearch(''); setEstadoFilter(''); setRolFilter(''); setEspecialidadFilter(''); }}
-            className="text-red-400 hover:bg-red-500/10 px-3 py-2 rounded border border-red-500/20 text-sm whitespace-nowrap transition-colors"
+      <div className="mb-6 flex flex-col gap-4">
+        <div className="flex gap-2">
+          <input
+            type="text" placeholder="Buscar por nombre, DNI o email..."
+            value={search} onChange={(e) => setSearch(e.target.value)}
+            className="input-field flex-grow"
+          />
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className={`btn-secondary flex items-center gap-2 whitespace-nowrap transition-all ${showFilters ? 'bg-surface-700 text-primary-400 border-primary-500/50' : ''}`}
           >
-            Limpiar Filtros
+            <SlidersHorizontal className="w-4 h-4" />
+            <span className="hidden sm:inline">Filtros</span>
+            {showFilters ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
-        )}
+        </div>
+
+        <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-surface-800 p-4 rounded-lg border border-gray-700/50 transition-all duration-300 overflow-hidden ${showFilters ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0 py-0 border-transparent'}`}>
+          <div>
+            <label className="label text-xs">Estado</label>
+            <select 
+              className="input-field"
+              value={estadoFilter}
+              onChange={(e) => setEstadoFilter(e.target.value)}
+            >
+              <option value="">Todos los Estados</option>
+              <option value="activo">Activo</option>
+              <option value="inactivo">Inactivo</option>
+            </select>
+          </div>
+          <div>
+            <label className="label text-xs">Rol</label>
+            <select 
+              className="input-field"
+              value={rolFilter}
+              onChange={(e) => setRolFilter(e.target.value)}
+            >
+              <option value="">Todos los Roles</option>
+              <option value="entrenador">Entrenador</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+          <div>
+            <label className="label text-xs">Especialidad</label>
+            <select 
+              className="input-field"
+              value={especialidadFilter}
+              onChange={(e) => setEspecialidadFilter(e.target.value)}
+            >
+              <option value="">Todas las Especialidades</option>
+              {allEspecialidades.map(esp => (
+                <option key={esp} value={esp}>{esp}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label text-xs">Sucursal</label>
+            <select 
+              className="input-field"
+              value={sucursalFilter}
+              onChange={(e) => setSucursalFilter(e.target.value)}
+            >
+              <option value="">Todas las Sucursales</option>
+              {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+            </select>
+          </div>
+
+          {(search || estadoFilter || rolFilter || especialidadFilter || sucursalFilter) && (
+            <div className="col-span-1 sm:col-span-2 md:col-span-4 flex justify-end">
+              <button 
+                onClick={() => { setSearch(''); setEstadoFilter(''); setRolFilter(''); setEspecialidadFilter(''); setSucursalFilter(''); }}
+                className="text-red-400 hover:bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20 text-sm whitespace-nowrap transition-colors flex items-center gap-2"
+              >
+                <Trash2 className="w-4 h-4" /> Limpiar Filtros
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {rolFilter !== 'admin' && (

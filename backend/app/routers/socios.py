@@ -26,12 +26,13 @@ async def listar_socios(
     sucursal_id: Optional[int] = Query(None, description="Filtrar por sucursal"),
     search: Optional[str] = Query(None, description="Búsqueda por nombre/dni/email"),
     estado_cuenta: Optional[str] = Query(None, description="Filtrar por estado de cuenta"),
+    plan_id: Optional[int] = Query(None, description="Filtrar por plan"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
-    return socio_service.obtener_socios(db, estado, sucursal_id, search, estado_cuenta, skip, limit)
+    return socio_service.obtener_socios(db, estado, sucursal_id, search, estado_cuenta, plan_id, skip, limit)
 
 
 @router.get("/estado-cuotas", response_model=list[SocioEstadoCuotasResponse])
