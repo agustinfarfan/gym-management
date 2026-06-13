@@ -8,8 +8,8 @@ class Rutina(Base):
     __tablename__ = "rutinas"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    socio_id = Column(Integer, ForeignKey("socios.id"), nullable=True)
-    entrenador_id = Column(Integer, ForeignKey("administradores.id"), nullable=True)
+    socio_id = Column(Integer, ForeignKey("socios.id", ondelete="CASCADE"), nullable=True)
+    entrenador_id = Column(Integer, ForeignKey("administradores.id", ondelete="SET NULL"), nullable=True)
     nombre = Column(String(150), nullable=False)
     descripcion = Column(Text)
     fecha_inicio = Column(Date)

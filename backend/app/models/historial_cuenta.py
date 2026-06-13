@@ -7,7 +7,7 @@ class HistorialEstadoCuenta(Base):
     __tablename__ = "historial_estado_cuenta"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    socio_id = Column(Integer, ForeignKey("socios.id"), nullable=False)
+    socio_id = Column(Integer, ForeignKey("socios.id", ondelete="CASCADE"), nullable=False)
     mes = Column(Integer, nullable=False)
     anio = Column(Integer, nullable=False)
     estado = Column(String(20), nullable=False)  # 'Pagó' o 'No pagó'

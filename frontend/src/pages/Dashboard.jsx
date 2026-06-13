@@ -7,6 +7,7 @@ export default function Dashboard() {
   const [stats, setStats] = useState({ socios: 0, pagos: 0, entrenadores: 0, misAlumnos: 0, plantillas: 0 });
   const [cuotas, setCuotas] = useState([]);
   const [loadingCuotas, setLoadingCuotas] = useState(true);
+  const [clasesAsignadas, setClasesAsignadas] = useState([]);
 
   useEffect(() => {
     let intervalId;
@@ -22,6 +23,7 @@ export default function Dashboard() {
           reqs.push(api.get('/admin/', { params: { t: Date.now() } }).catch(() => ({ data: [] })));
         } else {
           reqs.push(api.get('/rutinas/plantillas', { params: { t: Date.now() } }).catch(() => ({ data: [] })));
+          reqs.push(api.get('/clases/', { params: { t: Date.now() } }).catch(() => ({ data: [] })));
         }
 
         const responses = await Promise.all(reqs);
@@ -47,6 +49,8 @@ export default function Dashboard() {
         } else {
           const plantillasData = responses[2].data || [];
           plantillasCount = plantillasData.length;
+          const clasesData = responses[3]?.data || [];
+          setClasesAsignadas(clasesData.filter(c => c.profesor_id === user?.id));
         }
 
         setStats({
@@ -132,6 +136,35 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
+
+      {/* Mis Clases Asignadas (Entrenador) */}
+      {user?.rol !== 'admin' && (
+        <div className="mt-8 mb-8 animate-fade-in" style={{ animationDelay: '0.1s' }}>
+          <h2 className="text-xl font-bold text-gray-100 mb-4">Mis Clases Asignadas</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {clasesAsignadas.length === 0 ? (
+              <p className="text-gray-500 italic col-span-full">No tienes clases asignadas.</p>
+            ) : (
+              clasesAsignadas.map(c => (
+                <div key={c.id} className="card p-4 flex flex-col justify-between border border-gray-700/50 hover:border-primary-500/50 transition-colors">
+                  <div>
+                    <h3 className="font-bold text-lg text-gray-200">{c.especialidad}</h3>
+                    <p className="text-gray-400 text-sm mt-1">Alumnos inscriptos:</p>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className={`text-xl font-bold ${c.inscriptos_count >= c.cupo_maximo ? 'text-red-400' : 'text-emerald-400'}`}>
+                      {c.inscriptos_count} / {c.cupo_maximo}
+                    </span>
+                    {c.inscriptos_count >= c.cupo_maximo && (
+                      <span className="badge-danger text-xs">Cupo Lleno</span>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Seguimiento de Cuotas */}
       <div className="mt-8 mb-8 animate-fade-in" style={{ animationDelay: '0.1s' }}>

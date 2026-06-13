@@ -7,3 +7,5 @@ from app.models.sucursal import Sucursal
 from app.models.plan import Plan
 from app.models.qr_edificio import QREdificio
 from app.models.historial_cuenta import HistorialEstadoCuenta
+from app.models.clase import Clase
+from app.models.socio_clase import SocioClase

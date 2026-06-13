@@ -2,6 +2,8 @@ from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
 from typing import Optional
 from datetime import date, datetime
 import re
+from typing import List, ForwardRef, Any
+from app.schemas.clase import ClaseResponse
 
 
 def validate_nombre_apellido(v: str) -> str:
@@ -48,7 +50,6 @@ class SocioBase(BaseModel):
     estado_cuenta: Optional[str] = None
     plan_id: Optional[int] = None
     sucursal_id: Optional[int] = None
-    profesor_id: Optional[int] = None
 
     @field_validator("nombre", "apellido")
     @classmethod
@@ -89,7 +90,6 @@ class SocioUpdate(BaseModel):
     estado_cuenta: Optional[str] = None
     plan_id: Optional[int] = None
     sucursal_id: Optional[int] = None
-    profesor_id: Optional[int] = None
 
     @field_validator("nombre", "apellido")
     @classmethod
@@ -121,6 +121,8 @@ class SocioResponse(SocioBase):
     fecha_alta: Optional[datetime] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+    clases: List[ClaseResponse] = []
+
 
     model_config = ConfigDict(from_attributes=True)
 

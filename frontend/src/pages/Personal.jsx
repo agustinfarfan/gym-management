@@ -9,6 +9,7 @@ export default function Entrenadores() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [profileAdmin, setProfileAdmin] = useState(null);
+  const [profesorClases, setProfesorClases] = useState([]);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [allEspecialidades, setAllEspecialidades] = useState([]);
@@ -60,6 +61,16 @@ export default function Entrenadores() {
       legajo: a.legajo || '', especialidades: a.especialidades || '',
     });
     setShowModal(true);
+  };
+
+  const openProfile = async (row) => {
+    setProfileAdmin(row);
+    if (row.rol === 'entrenador') {
+      try {
+        const res = await api.get('/clases/');
+        setProfesorClases(res.data.filter(c => c.profesor_id === row.id));
+      } catch(e) {}
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -166,7 +177,7 @@ export default function Entrenadores() {
             columns={columns} data={admins.filter(a => a.rol === 'entrenador')} loading={loading}
             emptyMsg="No se encontraron entrenadores"
             actions={(row) => (
-              <button onClick={() => setProfileAdmin(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
+              <button onClick={() => openProfile(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
             )}
           />
         </div>
@@ -179,7 +190,7 @@ export default function Entrenadores() {
             columns={columns} data={admins.filter(a => a.rol === 'administrador' || a.rol === 'admin')} loading={loading}
             emptyMsg="No se encontraron administradores"
             actions={(row) => (
-              <button onClick={() => setProfileAdmin(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
+              <button onClick={() => openProfile(row)} className="btn-secondary py-1 px-3 text-sm">Ver Detalle</button>
             )}
           />
         </div>
@@ -224,6 +235,29 @@ export default function Entrenadores() {
                 <div className="col-span-2"><span className="text-gray-500 block mb-0.5">Especialidades</span> <span className="text-gray-200">{profileAdmin.especialidades || '-'}</span></div>
               </div>
             </div>
+
+            {/* Clases Asignadas (solo para entrenadores) */}
+            {profileAdmin.rol === 'entrenador' && (
+              <div className="bg-surface-800/80 border border-gray-700/50 rounded-lg p-5 mb-6">
+                <h3 className="text-lg font-semibold text-gray-200 mb-4">Clases Asignadas</h3>
+                {profesorClases.length === 0 ? (
+                  <p className="text-gray-500 italic">No tiene clases asignadas.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {profesorClases.map(c => (
+                      <div key={c.id} className="bg-surface-700 p-3 rounded border border-gray-600/50">
+                        <p className="font-medium text-gray-200">{c.especialidad}</p>
+                        <p className="text-sm mt-1">
+                          Alumnos: <span className={c.inscriptos_count >= c.cupo_maximo ? 'text-red-400 font-bold' : 'text-emerald-400'}>
+                            {c.inscriptos_count} / {c.cupo_maximo}
+                          </span>
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="flex justify-end pt-2">
               <button onClick={() => setProfileAdmin(null)} className="btn-secondary">Cerrar</button>

@@ -17,7 +17,7 @@ const estadoCuentaBadge = (estado) => {
   return <span className="badge-info">{estado || 'N/A'}</span>;
 };
 
-const emptyForm = { nombre: '', apellido: '', email: '', telefono: '', dni: '', fecha_nacimiento: '', fecha_inicio: '', sucursal_id: '', estado: 'activo', plan_id: '', monto_pago_inicial: '', metodo_pago: 'efectivo', profesor_id: '' };
+const emptyForm = { nombre: '', apellido: '', email: '', telefono: '', dni: '', fecha_nacimiento: '', fecha_inicio: '', sucursal_id: '', estado: 'activo', plan_id: '', monto_pago_inicial: '', metodo_pago: 'efectivo' };
 
 export default function Socios() {
   const [socios, setSocios] = useState([]);
@@ -33,6 +33,11 @@ export default function Socios() {
   const [estadoCuentaFilter, setEstadoCuentaFilter] = useState('');
   const [estadoFilter, setEstadoFilter] = useState('');
   const [sucursalFilter, setSucursalFilter] = useState('');
+  
+  // Clases state
+  const [showClasesModal, setShowClasesModal] = useState(false);
+  const [availableClases, setAvailableClases] = useState([]);
+  const [clasesSearch, setClasesSearch] = useState('');
 
   const fetchSocios = async () => {
     setLoading(true);
@@ -83,7 +88,6 @@ export default function Socios() {
       sucursal_id: socio.sucursal_id || '',
       estado: socio.estado || 'activo',
       plan_id: socio.plan_id || '',
-      profesor_id: socio.profesor_id || '',
       monto_pago_inicial: '',
       metodo_pago: 'efectivo',
     });
@@ -180,8 +184,7 @@ export default function Socios() {
       dni: dniVal,
       telefono: telefonoVal,
       email: emailVal,
-      sucursal_id: form.sucursal_id ? Number(form.sucursal_id) : null,
-      profesor_id: form.profesor_id ? Number(form.profesor_id) : null
+      sucursal_id: form.sucursal_id ? Number(form.sucursal_id) : null
     };
 
     if (!payload.fecha_nacimiento) delete payload.fecha_nacimiento;
@@ -402,8 +405,46 @@ export default function Socios() {
                 <div><span className="text-gray-500 block mb-0.5">Nacimiento</span> <span className="text-gray-200">{profileSocio.fecha_nacimiento ? new Date(profileSocio.fecha_nacimiento.includes('T') ? profileSocio.fecha_nacimiento : profileSocio.fecha_nacimiento + 'T00:00:00').toLocaleDateString() : 'N/A'}</span></div>
                 <div><span className="text-gray-500 block mb-0.5">Sucursal</span> <span className="text-gray-200">{profileSocio.sucursal_id ? (sucursales.find(s => s.id === profileSocio.sucursal_id)?.nombre || 'Desconocida') : 'Sin asignar'}</span></div>
                 <div><span className="text-gray-500 block mb-0.5">Plan actual</span> <span className="text-gray-200">{profileSocio.plan_id ? (planes.find(p => p.id === profileSocio.plan_id)?.nombre || 'Desconocido') : 'Sin plan'}</span></div>
-                <div><span className="text-gray-500 block mb-0.5">Prof. Cabecera</span> <span className="text-gray-200">{profileSocio.profesor_id ? (entrenadores.find(e => e.id === profileSocio.profesor_id)?.nombre + ' ' + entrenadores.find(e => e.id === profileSocio.profesor_id)?.apellido || 'Desconocido') : 'Sin profesor'}</span></div>
               </div>
+            </div>
+
+            {/* Clases Inscriptas */}
+            <div className="bg-surface-800/80 border border-gray-700/50 rounded-lg p-5 mb-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold text-gray-200">Clases Inscriptas</h3>
+                <button onClick={() => {
+                  api.get('/clases/').then(res => setAvailableClases(res.data));
+                  setShowClasesModal(true);
+                }} className="btn-primary py-1 px-3 text-sm">+ Inscribirse a Clase</button>
+              </div>
+              
+              {!profileSocio.clases || profileSocio.clases.length === 0 ? (
+                <p className="text-gray-500 italic">No está inscripto a ninguna clase.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {profileSocio.clases.map(c => (
+                    <div key={c.id} className="bg-surface-700 p-3 rounded flex justify-between items-center border border-gray-600/50">
+                      <div>
+                        <p className="font-medium text-gray-200">{c.especialidad}</p>
+                        <p className="text-xs text-gray-400">Prof: {c.profesor ? c.profesor.nombre + ' ' + c.profesor.apellido : 'N/A'}</p>
+                      </div>
+                      <button 
+                        onClick={async () => {
+                          if (!confirm("¿Seguro que deseas salir de esta clase?")) return;
+                          try {
+                            await api.delete(`/clases/${c.id}/socios/${profileSocio.id}`);
+                            fetchSocios();
+                            setProfileSocio({...profileSocio, clases: profileSocio.clases.filter(cl => cl.id !== c.id)});
+                          } catch (e) { alert("Error al salir de la clase"); }
+                        }}
+                        className="bg-red-500/10 text-red-400 hover:bg-red-500/20 px-2 py-1 rounded text-xs transition-colors border border-red-500/20"
+                      >
+                        Salir
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="mb-4">
@@ -734,6 +775,80 @@ export default function Socios() {
                   'Confirmar Baja'
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Inscripción a Clases */}
+      {showClasesModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[110] p-4">
+          <div className="card w-full max-w-2xl p-6 animate-fade-in border border-gray-700/50">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold text-gray-100">Clases Disponibles</h2>
+              <button onClick={() => setShowClasesModal(false)} className="text-gray-400 hover:text-white text-xl">&times;</button>
+            </div>
+            
+            <div className="mb-4">
+              <input
+                type="text" placeholder="Filtrar por especialidad o profesor..."
+                value={clasesSearch} onChange={(e) => setClasesSearch(e.target.value)}
+                className="input-field w-full"
+              />
+            </div>
+            
+            <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
+              {availableClases
+                .filter(c => 
+                  c.especialidad.toLowerCase().includes(clasesSearch.toLowerCase()) || 
+                  (c.profesor && c.profesor.nombre.toLowerCase().includes(clasesSearch.toLowerCase()))
+                )
+                .map(c => {
+                  const isFull = c.inscriptos_count >= c.cupo_maximo;
+                  const alreadyIn = profileSocio.clases?.some(cl => cl.id === c.id);
+                  
+                  return (
+                    <div key={c.id} className="bg-surface-700/80 p-4 rounded-lg flex justify-between items-center border border-gray-600/50 hover:border-primary-500/30 transition-colors">
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-100">{c.especialidad}</h3>
+                        <p className="text-sm text-gray-400 mt-1">
+                          Profesor: <span className="text-gray-300">{c.profesor ? c.profesor.nombre + ' ' + c.profesor.apellido : 'N/A'}</span>
+                        </p>
+                        <p className="text-sm mt-1">
+                          Cupo: <span className={isFull ? 'text-red-400 font-bold' : 'text-emerald-400'}>{c.inscriptos_count} / {c.cupo_maximo}</span>
+                        </p>
+                      </div>
+                      <div>
+                        {alreadyIn ? (
+                          <span className="bg-primary-500/20 text-primary-400 px-3 py-1 rounded text-sm border border-primary-500/30">Ya Inscripto</span>
+                        ) : (
+                          <button
+                            disabled={isFull}
+                            onClick={async () => {
+                              try {
+                                await api.post(`/clases/${c.id}/socios/${profileSocio.id}`);
+                                fetchSocios();
+                                setProfileSocio({...profileSocio, clases: [...(profileSocio.clases || []), c]});
+                                setShowClasesModal(false);
+                              } catch (e) {
+                                alert(e.response?.data?.detail || "Error al inscribirse a la clase");
+                              }
+                            }}
+                            className={`px-4 py-2 rounded text-sm font-semibold transition-colors ${
+                              isFull ? 'bg-gray-600 text-gray-400 cursor-not-allowed' : 'btn-primary'
+                            }`}
+                          >
+                            Unirme
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              
+              {availableClases.length === 0 && !loading && (
+                <p className="text-center text-gray-500 py-8">No hay clases registradas.</p>
+              )}
             </div>
           </div>
         </div>

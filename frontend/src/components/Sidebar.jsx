@@ -7,6 +7,7 @@ const navItems = [
   { to: '/pagos',        label: 'Pagos',         icon: '💳' },
   { to: '/rutinas',      label: 'Rutinas',       icon: '🏋️' },
   { to: '/personal',     label: 'Personal',      icon: '🧑‍🏫' },
+  { to: '/clases',       label: 'Clases',        icon: '📋' },
   { to: '/sucursales',   label: 'Sucursales',    icon: '🏢', adminOnly: true },
   { to: '/qr-edificio',  label: 'QR Edificio',   icon: '📲' },
   { to: '/migracion',    label: 'Migración',     icon: '📂' },

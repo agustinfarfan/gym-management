@@ -20,7 +20,6 @@ class Socio(Base):
     estado_cuenta = Column(String(20), nullable=True)
     plan_id = Column(Integer, ForeignKey("planes.id"), nullable=True)
     sucursal_id = Column(Integer, ForeignKey("sucursales.id"), nullable=True)
-    profesor_id = Column(Integer, ForeignKey("administradores.id"), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -29,5 +28,4 @@ class Socio(Base):
     pagos = relationship("Pago", back_populates="socio", lazy="select", cascade="all, delete-orphan")
     rutinas = relationship("Rutina", back_populates="socio", lazy="select", cascade="all, delete-orphan")
     historial_cuenta = relationship("HistorialEstadoCuenta", back_populates="socio", lazy="select", cascade="all, delete-orphan")
-    profesor = relationship("Administrador", lazy="select")
-
+    clases = relationship("Clase", secondary="socio_clase", back_populates="socios", lazy="selectin")

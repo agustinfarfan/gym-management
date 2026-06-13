@@ -8,7 +8,7 @@ class Pago(Base):
     __tablename__ = "pagos"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    socio_id = Column(Integer, ForeignKey("socios.id"), nullable=False)
+    socio_id = Column(Integer, ForeignKey("socios.id", ondelete="CASCADE"), nullable=False)
     monto = Column(Numeric(10, 2), nullable=False)
     fecha_pago = Column(DateTime, server_default=func.now())
     fecha_vencimiento = Column(Date)

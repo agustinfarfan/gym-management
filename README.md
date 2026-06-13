@@ -2,6 +2,14 @@
 
 Prototipo/MVP de un sistema de gestión multi-sucursal con arquitectura de tres capas.
 
+## ✨ Características Principales
+- **Dashboard Personalizado:** Vistas distintas para Administradores y Entrenadores, mostrando estadísticas de pagos, alumnos y "Mis Clases Asignadas".
+- **Gestión de Clases y Rutinas:** Asignación de profesores a clases, control de cupos, inscripción de socios y asignación de plantillas de rutinas.
+- **Seguimiento de Cuotas:** Estado en tiempo real del progreso de pagos de los socios y notificaciones automáticas por correo.
+- **Acceso por QR:** Sistema de códigos QR por sucursal con subida y previsualización.
+- **Migración Masiva:** Importación directa de datos estructurados desde archivos Excel.
+- **Integridad de Datos Transaccional:** Restricciones activas de bases de datos, ejecución con borrado en cascada (ON DELETE CASCADE / SET NULL) y manejo automatizado de rollbacks.
+
 ## 🏗️ Stack Tecnológico
 
 | Capa | Tecnología |
@@ -86,24 +94,83 @@ Las pruebas del frontend utilizan Vitest y React Testing Library sobre un entorn
 
 ## 🔌 Endpoints de la API
 
+### Autenticación (`/auth`)
 | Método | Ruta | Descripción |
 |--------|------|-------------|
-| `POST` | `/auth/login` | Login (devuelve JWT) |
+| `POST` | `/auth/login` | Login de usuario (devuelve JWT) |
+| `GET`  | `/auth/me` | Obtener perfil actual |
+| `PUT`  | `/auth/me` | Actualizar perfil actual |
+
+### Socios (`/socios`)
+| Método | Ruta | Descripción |
+|--------|------|-------------|
 | `POST` | `/socios/` | Alta de socio |
-| `GET` | `/socios/` | Listado con filtros |
-| `GET` | `/socios/{id}` | Detalle |
-| `PUT` | `/socios/{id}` | Actualización |
-| `DELETE` | `/socios/{id}` | Baja lógica |
-| `POST` | `/pagos/` | Registro de pago |
-| `GET` | `/pagos/` | Listado con filtros |
-| `PUT` | `/pagos/{id}` | Confirmar/rechazar |
-| `POST` | `/admin/` | Alta entrenador |
-| `GET` | `/admin/` | Listado |
-| `PUT` | `/admin/{id}` | Actualización |
-| `DELETE` | `/admin/{id}` | Baja lógica |
-| `POST` | `/rutinas/` | Asignar rutina |
-| `GET` | `/rutinas/socio/{id}` | Rutinas por socio |
-| `PUT` | `/rutinas/{id}` | Actualización |
+| `GET`  | `/socios/` | Listado con filtros |
+| `GET`  | `/socios/estado-cuotas` | Consultar el estado de vencimiento de las cuotas |
+| `GET`  | `/socios/{id}` | Detalle del socio |
+| `PUT`  | `/socios/{id}` | Actualización de datos |
+| `DELETE`| `/socios/{id}` | Baja de socio (Borrado en cascada) |
+
+### Pagos (`/pagos`)
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `POST` | `/pagos/` | Registro de nuevo pago |
+| `GET`  | `/pagos/` | Listado con filtros |
+| `GET`  | `/pagos/cuotas-pendientes` | Obtener listado de cuotas por cobrar |
+| `GET`  | `/pagos/{id}` | Detalle de pago |
+| `PUT`  | `/pagos/{id}` | Actualizar / Confirmar pago |
+
+### Clases (`/clases`)
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `POST` | `/clases/` | Crear clase |
+| `GET`  | `/clases/` | Listado de clases |
+| `PUT`  | `/clases/{id}` | Actualizar clase |
+| `DELETE`| `/clases/{id}` | Eliminar clase |
+| `GET`  | `/clases/{id}/socios` | Ver alumnos inscritos |
+| `POST` | `/clases/{id}/socios/{socio_id}` | Inscribir un alumno a la clase |
+| `DELETE`| `/clases/{id}/socios/{socio_id}`| Desinscribir alumno |
+
+### Administradores / Entrenadores (`/admin`)
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `POST` | `/admin/` | Alta miembro del staff |
+| `GET`  | `/admin/` | Listado de miembros |
+| `GET`  | `/admin/especialidades` | Obtener especialidades |
+| `PUT`  | `/admin/{id}` | Actualización de staff |
+| `DELETE`| `/admin/{id}` | Baja de staff (Clases asumen NULL) |
+
+### Rutinas (`/rutinas`)
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `POST` | `/rutinas/` | Crear rutina |
+| `GET`  | `/rutinas/plantillas` | Listado de rutinas base |
+| `GET`  | `/rutinas/socio/{id}` | Listar rutinas asignadas a un socio |
+| `PUT`  | `/rutinas/{id}` | Actualización de rutina |
+| `DELETE`| `/rutinas/{id}` | Eliminar rutina |
+| `POST` | `/rutinas/{id}/asignar` | Asignar rutina a socio |
+
+### Planes y Sucursales (`/planes` y `/sucursales`)
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `POST` | `/planes/` , `/sucursales/` | Alta |
+| `GET`  | `/planes/` , `/sucursales/` | Listado |
+| `PUT`  | `/planes/{id}` , `/sucursales/{id}`| Actualización |
+| `DELETE`| `/planes/{id}`, `/sucursales/{id}`| Borrar |
+
+### QR Edificio (`/qr`)
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `GET`  | `/qr/` | Listado de QRs por sucursales |
+| `GET`  | `/qr/{sucursal_id}` | QR activo de una sucursal |
+| `POST` | `/qr/{sucursal_id}/upload` | Subir archivo QR (multipart) |
+| `POST` | `/qr/{sucursal_id}/generate`| Autogenerar código QR |
+| `GET`  | `/qr/{sucursal_id}/preview` | Previsualizar imagen QR |
+
+### Importación de Datos (`/api`)
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `POST` | `/api/migrar` | Procesar Excel/CSV para migración masiva |
 
 ## 📖 Documentación Interactiva
 

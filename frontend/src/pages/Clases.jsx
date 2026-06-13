@@ -1,0 +1,352 @@
+import { useState, useEffect } from 'react';
+import api from '../api/axiosConfig';
+import DataTable from '../components/DataTable';
+
+const emptyForm = { especialidad: '', profesor_id: '', cupo_maximo: '' };
+
+export default function Clases() {
+  const [clases, setClases] = useState([]);
+  const [entrenadores, setEntrenadores] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(emptyForm);
+  const [search, setSearch] = useState('');
+  
+  // Modal Alumnos
+  const [showSociosModal, setShowSociosModal] = useState(false);
+  const [selectedClase, setSelectedClase] = useState(null);
+  const [claseSocios, setClaseSocios] = useState([]);
+  const [sociosSearch, setSociosSearch] = useState('');
+  
+  // Agregar Alumnos
+  const [allSocios, setAllSocios] = useState([]);
+  const [showAddPanel, setShowAddPanel] = useState(false);
+  const [addSearch, setAddSearch] = useState('');
+
+  const fetchClases = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get('/clases/');
+      setClases(res.data);
+    } catch { /* handle error */ }
+    setLoading(false);
+  };
+
+  const fetchEntrenadores = async () => {
+    try {
+      const res = await api.get('/admin/?rol=entrenador');
+      setEntrenadores(res.data.filter(a => a.activo));
+    } catch { /* handle error */ }
+  };
+
+  useEffect(() => {
+    fetchClases();
+    fetchEntrenadores();
+  }, []);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setShowModal(true);
+  };
+
+  const openEdit = (clase) => {
+    setEditing(clase);
+    setForm({
+      especialidad: clase.especialidad,
+      profesor_id: clase.profesor_id,
+      cupo_maximo: clase.cupo_maximo,
+    });
+    setShowModal(true);
+  };
+
+  const openSocios = async (clase) => {
+    setSelectedClase(clase);
+    setSociosSearch('');
+    setShowAddPanel(false);
+    setAddSearch('');
+    try {
+      const [resSociosClase, resAllSocios] = await Promise.all([
+        api.get(`/clases/${clase.id}/socios`),
+        api.get('/socios/')
+      ]);
+      setClaseSocios(resSociosClase.data);
+      setAllSocios(resAllSocios.data.filter(s => s.estado === 'activo'));
+      setShowSociosModal(true);
+    } catch {
+      alert("Error al cargar los socios inscriptos");
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...form,
+        profesor_id: Number(form.profesor_id),
+        cupo_maximo: Number(form.cupo_maximo),
+      };
+      if (editing) {
+        await api.put(`/clases/${editing.id}`, payload);
+      } else {
+        await api.post('/clases/', payload);
+      }
+      setShowModal(false);
+      fetchClases();
+    } catch {
+      alert(`Error al ${editing ? 'actualizar' : 'guardar'} la clase`);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!confirm("¿Seguro que deseas eliminar esta clase? Esto quitará a todos los socios inscriptos.")) return;
+    try {
+      await api.delete(`/clases/${id}`);
+      fetchClases();
+    } catch {
+      alert("Error al eliminar la clase");
+    }
+  };
+
+  const filteredClases = clases.filter(c => 
+    c.especialidad.toLowerCase().includes(search.toLowerCase()) || 
+    (c.profesor?.nombre && c.profesor.nombre.toLowerCase().includes(search.toLowerCase())) ||
+    (c.profesor?.apellido && c.profesor.apellido.toLowerCase().includes(search.toLowerCase()))
+  );
+
+  const columns = [
+    { key: 'id', label: 'ID' },
+    { key: 'especialidad', label: 'Especialidad' },
+    { 
+      key: 'profesor', 
+      label: 'Profesor Titular', 
+      render: (r) => r.profesor ? `${r.profesor.nombre} ${r.profesor.apellido}` : 'Sin asignar' 
+    },
+    { 
+      key: 'cupos', 
+      label: 'Cupos (Inscriptos/Max)', 
+      render: (r) => {
+        const isFull = r.inscriptos_count >= r.cupo_maximo;
+        return (
+          <span className={isFull ? 'text-red-400 font-bold' : 'text-emerald-400'}>
+            {r.inscriptos_count} / {r.cupo_maximo}
+          </span>
+        );
+      }
+    },
+  ];
+
+  return (
+    <>
+      <div className="animate-fade-in">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-100">Clases</h1>
+            <p className="text-gray-500 mt-1">Gestión de clases y especialidades</p>
+          </div>
+          <button onClick={openCreate} className="btn-primary">+ Nueva Clase</button>
+        </div>
+
+        <div className="mb-6">
+          <input
+            type="text" placeholder="Buscar por especialidad o profesor..."
+            value={search} onChange={(e) => setSearch(e.target.value)}
+            className="input-field max-w-md"
+          />
+        </div>
+
+        <DataTable
+          columns={columns} 
+          data={filteredClases} 
+          loading={loading}
+          emptyMsg="No se encontraron clases"
+          actions={(row) => (
+            <div className="flex gap-2">
+              <button onClick={() => openSocios(row)} className="btn-secondary py-1 px-3 text-sm">
+                Alumnos
+              </button>
+              <button onClick={() => openEdit(row)} className="btn-secondary py-1 px-3 text-sm">
+                Editar
+              </button>
+              <button onClick={() => handleDelete(row.id)} className="bg-red-500/10 text-red-400 hover:bg-red-500/20 px-3 py-1 rounded text-sm transition-colors border border-red-500/20">
+                Eliminar
+              </button>
+            </div>
+          )}
+        />
+      </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="card w-full max-w-md p-6 animate-fade-in">
+            <h2 className="text-xl font-bold text-gray-100 mb-4">{editing ? 'Editar Clase' : 'Nueva Clase'}</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="label">Especialidad / Nombre de Clase</label>
+                <input 
+                  type="text" 
+                  className="input-field" 
+                  value={form.especialidad} 
+                  onChange={(e) => setForm({...form, especialidad: e.target.value})} 
+                  placeholder="Ej: Crossfit, Yoga, Funcional"
+                  required 
+                />
+              </div>
+              <div>
+                <label className="label">Profesor Titular</label>
+                <select 
+                  className="input-field" 
+                  value={form.profesor_id} 
+                  onChange={(e) => setForm({...form, profesor_id: e.target.value})} 
+                  required
+                >
+                  <option value="">Seleccione un profesor...</option>
+                  {entrenadores.map(e => (
+                    <option key={e.id} value={e.id}>{e.nombre} {e.apellido} - {e.especialidades}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label">Cupo Máximo</label>
+                <input 
+                  type="number" 
+                  min="1"
+                  className="input-field" 
+                  value={form.cupo_maximo} 
+                  onChange={(e) => setForm({...form, cupo_maximo: e.target.value})} 
+                  required 
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-700/50">
+                <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancelar</button>
+                <button type="submit" className="btn-primary">Guardar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Socios Inscriptos */}
+      {showSociosModal && selectedClase && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="card w-full max-w-5xl p-6 animate-fade-in max-h-[90vh] flex flex-col">
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-gray-100">Gestión de Alumnos</h2>
+                <p className="text-sm text-gray-400 mt-1">Clase: {selectedClase.especialidad} | Cupo: {claseSocios.length} / {selectedClase.cupo_maximo}</p>
+              </div>
+              <button onClick={() => setShowSociosModal(false)} className="text-gray-400 hover:text-white text-xl">&times;</button>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 min-h-[400px] overflow-hidden">
+              
+              {/* Columna Izquierda: Inscriptos */}
+              <div className="flex flex-col bg-surface-800/50 p-4 rounded-xl border border-gray-700/50">
+                <h3 className="text-lg font-semibold text-gray-200 mb-3">Alumnos Inscriptos</h3>
+                <div className="mb-4">
+                  <input
+                    type="text" placeholder="Buscar inscriptos por nombre, DNI..."
+                    value={sociosSearch} onChange={(e) => setSociosSearch(e.target.value)}
+                    className="input-field w-full text-sm"
+                  />
+                </div>
+                
+                <div className="flex-1 overflow-y-auto space-y-3 pr-2">
+                  {claseSocios
+                    .filter(s => 
+                      s.nombre.toLowerCase().includes(sociosSearch.toLowerCase()) || 
+                      s.apellido.toLowerCase().includes(sociosSearch.toLowerCase()) ||
+                      s.dni.includes(sociosSearch) ||
+                      s.email.toLowerCase().includes(sociosSearch.toLowerCase())
+                    )
+                    .map(s => (
+                      <div key={s.id} className="bg-surface-700/80 p-3 rounded-lg flex justify-between items-center border border-gray-600/50">
+                        <div>
+                          <p className="font-semibold text-gray-100">{s.nombre} {s.apellido}</p>
+                          <p className="text-xs text-gray-400">DNI: {s.dni} | Email: {s.email}</p>
+                        </div>
+                        <button 
+                          onClick={async () => {
+                            if (!confirm(`¿Seguro que deseas quitar a ${s.nombre} ${s.apellido} de la clase?`)) return;
+                            try {
+                              await api.delete(`/clases/${selectedClase.id}/socios/${s.id}`);
+                              setClaseSocios(prev => prev.filter(x => x.id !== s.id));
+                              fetchClases(); // Actualizar contador en la tabla de fondo
+                            } catch {
+                              alert("Error al quitar al socio de la clase");
+                            }
+                          }}
+                          className="bg-red-500/10 text-red-400 hover:bg-red-500/20 px-3 py-1.5 rounded text-sm transition-colors border border-red-500/20"
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    ))}
+                  
+                  {claseSocios.length === 0 && (
+                    <p className="text-center text-gray-500 py-8">No hay alumnos inscriptos en esta clase.</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Columna Derecha: Añadir Alumnos */}
+              <div className="flex flex-col bg-surface-800/50 p-4 rounded-xl border border-gray-700/50">
+                <h3 className="text-lg font-semibold text-primary-300 mb-3">Inscribir nuevo alumno</h3>
+                <div className="mb-4">
+                  <input
+                    type="text" placeholder="Buscar socio activo por nombre, DNI..."
+                    value={addSearch} onChange={(e) => setAddSearch(e.target.value)}
+                    className="input-field w-full text-sm"
+                  />
+                </div>
+                
+                <div className="flex-1 overflow-y-auto space-y-2 pr-2">
+                  {allSocios
+                    .filter(s => !claseSocios.some(cs => cs.id === s.id)) // Solo los que no están inscriptos
+                    .filter(s => 
+                      s.nombre.toLowerCase().includes(addSearch.toLowerCase()) || 
+                      s.apellido.toLowerCase().includes(addSearch.toLowerCase()) ||
+                      s.dni.includes(addSearch)
+                    )
+                    .map(s => {
+                      const isFull = claseSocios.length >= selectedClase.cupo_maximo;
+                      return (
+                        <div key={s.id} className="bg-surface-700/50 p-3 rounded-lg flex justify-between items-center text-sm border border-gray-600/30 hover:border-primary-500/30 transition-colors">
+                          <div>
+                            <p className="font-semibold text-gray-200">{s.nombre} {s.apellido}</p>
+                            <p className="text-xs text-gray-400 mt-0.5">DNI: {s.dni}</p>
+                          </div>
+                          <button 
+                            disabled={isFull}
+                            onClick={async () => {
+                              try {
+                                await api.post(`/clases/${selectedClase.id}/socios/${s.id}`);
+                                setClaseSocios(prev => [...prev, s]);
+                                fetchClases(); // Actualizar contador en la tabla de fondo
+                              } catch(err) {
+                                alert(err.response?.data?.detail || "Error al inscribir al alumno");
+                              }
+                            }}
+                            className={`px-3 py-1.5 rounded transition-colors ${
+                              isFull ? 'bg-gray-600 text-gray-400 cursor-not-allowed' : 'bg-primary-600/20 text-primary-400 hover:bg-primary-600/40 border border-primary-500/30'
+                            }`}
+                          >
+                            {isFull ? 'Cupo Lleno' : 'Añadir'}
+                          </button>
+                        </div>
+                      )
+                    })}
+                    {allSocios.filter(s => !claseSocios.some(cs => cs.id === s.id)).length === 0 && (
+                      <p className="text-center text-gray-500 py-8">Todos los socios ya están inscriptos.</p>
+                    )}
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
