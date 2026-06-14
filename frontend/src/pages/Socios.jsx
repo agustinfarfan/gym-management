@@ -24,7 +24,6 @@ export default function Socios() {
   const [socios, setSocios] = useState([]);
   const [planes, setPlanes] = useState([]);
   const [sucursales, setSucursales] = useState([]);
-  const [entrenadores, setEntrenadores] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -71,15 +70,8 @@ export default function Socios() {
     } catch { /* handle */ }
   };
 
-  const fetchEntrenadores = async () => {
-    try {
-      const res = await api.get('/admin/?rol=entrenador');
-      setEntrenadores(res.data.filter(a => a.activo));
-    } catch { /* handle */ }
-  };
-
   useEffect(() => { fetchSocios(); }, [search, estadoCuentaFilter, estadoFilter, sucursalFilter, planFilter]);
-  useEffect(() => { fetchPlanes(); fetchSucursales(); fetchEntrenadores(); }, []);
+  useEffect(() => { fetchPlanes(); fetchSucursales(); }, []);
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setError(null); setShowModal(true); };
   const openEdit = (socio) => {
@@ -643,15 +635,6 @@ export default function Socios() {
                   <select className="input-field" value={form.sucursal_id} onChange={(e) => setForm({ ...form, sucursal_id: e.target.value })}>
                     <option value="">Sin asignar / Opcional</option>
                     {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="label">Profesor de Cabecera</label>
-                  <select className="input-field" value={form.profesor_id} onChange={(e) => setForm({ ...form, profesor_id: e.target.value })}>
-                    <option value="">Sin asignar / Opcional</option>
-                    {entrenadores.map((e) => <option key={e.id} value={e.id}>{e.nombre} {e.apellido}</option>)}
                   </select>
                 </div>
               </div>

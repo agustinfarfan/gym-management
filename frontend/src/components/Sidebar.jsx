@@ -1,18 +1,19 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LayoutDashboard, Users, CreditCard, Dumbbell, UserCog, Building2, Smartphone, FolderSync, Settings, BicepsFlexed, LogOut, ClipboardList } from 'lucide-react';
+import Logo from '../assets/sport-academy-logo-2.svg';
 
 const navItems = [
-  { to: '/',             label: 'Dashboard',     icon: <LayoutDashboard className="w-5 h-5" /> },
-  { to: '/socios',       label: 'Socios',        icon: <Users className="w-5 h-5" /> },
-  { to: '/pagos',        label: 'Pagos',         icon: <CreditCard className="w-5 h-5" /> },
-  { to: '/rutinas',      label: 'Rutinas',       icon: <Dumbbell className="w-5 h-5" /> },
-  { to: '/personal',     label: 'Personal',      icon: <UserCog className="w-5 h-5" /> },
-  { to: '/clases',       label: 'Clases',        icon: <ClipboardList className="w-5 h-5" /> },
-  { to: '/sucursales',   label: 'Sucursales',    icon: <Building2 className="w-5 h-5" />, adminOnly: true },
-  { to: '/qr-edificio',  label: 'QR Edificio',   icon: <Smartphone className="w-5 h-5" /> },
-  { to: '/migracion',    label: 'Migración',     icon: <FolderSync className="w-5 h-5" /> },
-  { to: '/configuracion',label: 'Configuración', icon: <Settings className="w-5 h-5" /> },
+  { to: '/', label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
+  { to: '/socios', label: 'Socios', icon: <Users className="w-5 h-5" /> },
+  { to: '/pagos', label: 'Pagos', icon: <CreditCard className="w-5 h-5" /> },
+  { to: '/rutinas', label: 'Rutinas', icon: <Dumbbell className="w-5 h-5" /> },
+  { to: '/personal', label: 'Personal', icon: <UserCog className="w-5 h-5" /> },
+  { to: '/clases', label: 'Clases', icon: <ClipboardList className="w-5 h-5" /> },
+  { to: '/sucursales', label: 'Sucursales', icon: <Building2 className="w-5 h-5" />, adminOnly: true },
+  { to: '/qr-edificio', label: 'QR Edificio', icon: <Smartphone className="w-5 h-5" /> },
+  { to: '/migracion', label: 'Migración', icon: <FolderSync className="w-5 h-5" /> },
+  { to: '/configuracion', label: 'Configuración', icon: <Settings className="w-5 h-5" /> },
 ];
 
 export default function Sidebar() {
@@ -22,9 +23,15 @@ export default function Sidebar() {
     <aside className="fixed left-0 top-0 h-screen w-64 bg-surface-800/80 backdrop-blur-md border-r border-gray-700/50 flex flex-col z-40">
       {/* Logo */}
       <div className="p-6 border-b border-gray-700/50">
-        <h1 className="text-xl font-bold text-transparent flex items-center gap-2">
-          <BicepsFlexed className="w-6 h-6 text-primary-400" />
-          <span className="bg-gradient-to-r from-primary-400 to-primary-300 bg-clip-text">GymManager</span>
+        <h1 className="text-lg font-bold text-transparent flex items-center gap-2">
+          <div
+            className="w-10 h-10 bg-indigo-400"
+            style={{
+              WebkitMask: `url(${Logo}) no-repeat center / contain`,
+              mask: `url(${Logo}) no-repeat center / contain`,
+            }}
+          />
+          <span className="bg-gradient-to-r from-primary-400 to-primary-300 bg-clip-text">Sports Academy</span>
         </h1>
         <p className="text-xs text-gray-500 mt-1">Sistema de Gestión</p>
       </div>
@@ -40,22 +47,21 @@ export default function Sidebar() {
             return true;
           })
           .map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === '/'}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
-                isActive
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${isActive
                   ? 'bg-primary-600/20 text-primary-300 border border-primary-500/30'
                   : 'text-gray-400 hover:text-gray-200 hover:bg-surface-700/50'
-              }`
-            }
-          >
-            <span className="text-lg flex items-center justify-center">{item.icon}</span>
-            {item.label}
-          </NavLink>
-        ))}
+                }`
+              }
+            >
+              <span className="text-lg flex items-center justify-center">{item.icon}</span>
+              {item.label}
+            </NavLink>
+          ))}
       </nav>
 
       {/* User */}

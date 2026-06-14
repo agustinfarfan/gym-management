@@ -160,7 +160,7 @@ export default function Rutinas() {
       setShowAssignModal(false);
       setSelectedRutinasIds([]);
       fetchRutinas(selectedSocio);
-      alert(`Se asignaron ${selectedRutinasIds.length} rutina(s) al socio exitosamente.`);
+      // alert(`Se asignaron ${selectedRutinasIds.length} rutina(s) al socio exitosamente.`);
     } catch {
       alert('Ocurrió un error al asignar las rutinas.');
     }

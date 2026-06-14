@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BicepsFlexed } from 'lucide-react';
+import Logo from '../assets/sport-academy-logo-2.svg';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -31,8 +32,14 @@ export default function Login() {
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-transparent mb-2 flex items-center justify-center gap-2">
-            <BicepsFlexed className="w-10 h-10 text-primary-400" /> 
-            <span className="bg-gradient-to-r from-primary-400 to-primary-300 bg-clip-text">GymManager</span>
+            <div
+              className="w-12 h-12 bg-primary-400"
+              style={{
+                WebkitMask: `url(${Logo}) no-repeat center / contain`,
+                mask: `url(${Logo}) no-repeat center / contain`,
+              }}
+            />
+            <span className="bg-gradient-to-r from-primary-400 to-primary-300 bg-clip-text">Sports Academy</span>
           </h1>
           <p className="text-gray-500">Sistema de Gestión de Gimnasio</p>
         </div>
