@@ -354,7 +354,7 @@ export default function Clases() {
                           onClick={() => toggleDia(d.id)}
                           title={d.id}
                           className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-bold text-sm transition-colors ${
-                            isSelected ? 'bg-primary-500 text-white' : 'bg-surface-700 text-gray-400 hover:bg-surface-600 border border-gray-600'
+                            isSelected ? 'bg-primary-500 text-surface-900' : 'bg-surface-700 text-gray-400 hover:bg-surface-600 border border-gray-600'
                           }`}
                         >
                           {d.initial}
