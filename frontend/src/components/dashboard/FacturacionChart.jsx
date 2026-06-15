@@ -15,27 +15,28 @@ export default function FacturacionChart({ data }) {
       <h3 className="text-sm font-bold text-gray-300 mb-4 uppercase tracking-wider">Facturación</h3>
       <ResponsiveContainer width="100%" height="80%">
         <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--surface-700))" vertical={false} />
           <XAxis 
             dataKey="mes" 
-            stroke="#9ca3af" 
+            stroke="rgb(var(--surface-200))" 
             fontSize={10} 
             tickLine={false} 
             axisLine={false}
           />
           <YAxis 
-            stroke="#9ca3af" 
+            stroke="rgb(var(--surface-200))" 
             fontSize={10} 
             tickLine={false} 
             axisLine={false} 
             tickFormatter={(val) => `${val} mill.`}
           />
           <Tooltip 
-            cursor={{fill: '#374151', opacity: 0.4}}
-            contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6', borderRadius: '0.5rem' }}
+            cursor={{fill: 'rgb(var(--surface-700))', opacity: 0.4}}
+            contentStyle={{ backgroundColor: 'rgb(var(--surface-800))', borderColor: 'rgb(var(--surface-700))', color: 'rgb(var(--surface-50))', borderRadius: '0.5rem' }}
+            itemStyle={{ color: 'rgb(var(--surface-50))' }}
             formatter={(value) => [`${value.toFixed(2)} mill.`, 'Total']}
           />
-          <Bar dataKey="total" fill="#6366f1" radius={[2, 2, 0, 0]} />
+          <Bar dataKey="total" fill="#d6ff00" radius={[2, 2, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

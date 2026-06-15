@@ -24,27 +24,27 @@ export default function EvolucionPagosChart({ data }) {
               <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--surface-700))" vertical={false} />
           <XAxis 
             dataKey="mes" 
-            stroke="#9ca3af" 
+            stroke="rgb(var(--surface-200))" 
             fontSize={12} 
             tickLine={false} 
             axisLine={false}
           />
           <YAxis 
-            stroke="#9ca3af" 
+            stroke="rgb(var(--surface-200))" 
             fontSize={12} 
             tickLine={false} 
             axisLine={false} 
             tickFormatter={(value) => `$${value}`}
           />
           <Tooltip 
-            contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6', borderRadius: '0.5rem' }}
-            itemStyle={{ color: '#f3f4f6' }}
+            contentStyle={{ backgroundColor: 'rgb(var(--surface-800))', borderColor: 'rgb(var(--surface-700))', color: 'rgb(var(--surface-50))', borderRadius: '0.5rem' }}
+            itemStyle={{ color: 'rgb(var(--surface-50))' }}
             formatter={(value) => [`$${value}`, '']}
           />
-          <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px', color: '#9ca3af' }}/>
+          <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: '12px', color: 'rgb(var(--surface-200))' }}/>
           <Area 
             type="monotone" 
             dataKey="cobrado" 

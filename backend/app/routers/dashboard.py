@@ -80,8 +80,8 @@ def get_kpis(
     # 3. Crecimiento Neto Socios del Mes (Altas - Bajas simuladas)
     # Altas en este mes
     socios_nuevos = socios_query.filter(
-        Socio.fecha_alta >= primer_dia_mes,
-        Socio.fecha_alta < siguiente_mes
+        Socio.fecha_inicio >= primer_dia_mes,
+        Socio.fecha_inicio < siguiente_mes
     ).count()
     # Para el MVP, asumiremos Bajas como inactivos dados de baja este mes. 
     # Como no guardamos fecha_baja simple en Socio, usaremos solo nuevos como crecimiento o estimaremos 0 bajas.
@@ -119,6 +119,7 @@ def get_kpis(
 @router.get("/charts")
 def get_charts(
     sucursal_id: Optional[int] = None,
+    mes: Optional[str] = None,
     db: Session = Depends(get_db), 
     current_user = Depends(get_current_user)
 ):
@@ -158,13 +159,20 @@ def get_charts(
 
     # 2. Facturación Evolución (Últimos 12 meses) y Socios (Activos vs Nuevos)
     hoy = date.today()
+    if mes:
+        try:
+            target_date = datetime.strptime(mes, "%Y-%m").date()
+            hoy = target_date.replace(day=28)
+        except ValueError:
+            pass
+
     hace_12_meses = (hoy.replace(day=1) - timedelta(days=1)).replace(day=1) - timedelta(days=330)
     hace_12_meses = hace_12_meses.replace(day=1)
 
     pagos = pagos_query.filter(Pago.fecha_pago >= hace_12_meses, Pago.estado == "confirmado").all()
     
-    # Socios nuevos históricos (por fecha_alta)
-    socios = socios_query.filter(Socio.fecha_alta >= hace_12_meses).all()
+    # Socios nuevos históricos (por fecha_inicio)
+    socios = socios_query.filter(Socio.fecha_inicio >= hace_12_meses).all()
     
     # Diccionarios de agregación por mes
     facturacion_por_mes = {}
@@ -177,8 +185,8 @@ def get_charts(
         facturacion_por_mes[mk] = facturacion_por_mes.get(mk, 0) + float(p.monto)
         
     for s in socios:
-        if not s.fecha_alta: continue
-        f = datetime.strptime(s.fecha_alta[:10], "%Y-%m-%d").date() if isinstance(s.fecha_alta, str) else s.fecha_alta.date()
+        if not s.fecha_inicio: continue
+        f = datetime.strptime(str(s.fecha_inicio)[:10], "%Y-%m-%d").date() if isinstance(s.fecha_inicio, str) else (s.fecha_inicio.date() if hasattr(s.fecha_inicio, 'date') else s.fecha_inicio)
         mk = f.strftime("%Y-%m")
         nuevos_por_mes[mk] = nuevos_por_mes.get(mk, 0) + 1
 
@@ -196,7 +204,7 @@ def get_charts(
     
     # Simulamos "Socios Activos" acumulativos (sumando nuevos cada mes + base inicial falsa para MVP o contando total hasta esa fecha)
     # Como es un prototipo, aproximaremos acumulando los nuevos para dar el gráfico visual de PowerBI.
-    base_activos = socios_query.filter(Socio.fecha_alta < hace_12_meses).count()
+    base_activos = socios_query.filter(Socio.fecha_inicio < hace_12_meses).count()
     acumulado_activos = base_activos
 
     for m in meses_str:

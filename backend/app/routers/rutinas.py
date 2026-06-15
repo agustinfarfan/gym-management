@@ -21,8 +21,8 @@ async def asignar_rutina(
 ):
     if _current_user.rol == "entrenador":
         socio = socio_service.obtener_socio(db, rutina.socio_id)
-        if socio and socio.profesor_id != _current_user.id:
-            raise HTTPException(status_code=403, detail="No tienes permiso para modificar las rutinas de este socio.")
+        # if socio and socio.profesor_id != _current_user.id:
+        #     raise HTTPException(status_code=403, detail="No tienes permiso para modificar las rutinas de este socio.")
     
     return rutina_service.crear_rutina(db, rutina)
 
@@ -58,8 +58,8 @@ async def actualizar_rutina(
         
     if _current_user.rol == "entrenador":
         socio = socio_service.obtener_socio(db, rutina.socio_id)
-        if socio and socio.profesor_id != _current_user.id:
-            raise HTTPException(status_code=403, detail="No tienes permiso para modificar las rutinas de este socio.")
+        # if socio and socio.profesor_id != _current_user.id:
+        #    raise HTTPException(status_code=403, detail="No tienes permiso para modificar las rutinas de este socio.")
             
     rutina_updated = rutina_service.actualizar_rutina(db, rutina_id, data)
     return rutina_updated
@@ -77,8 +77,8 @@ async def eliminar_rutina(
         
     if _current_user.rol == "entrenador":
         socio = socio_service.obtener_socio(db, rutina.socio_id)
-        if socio and socio.profesor_id != _current_user.id:
-            raise HTTPException(status_code=403, detail="No tienes permiso para modificar las rutinas de este socio.")
+        # if socio and socio.profesor_id != _current_user.id:
+        #    raise HTTPException(status_code=403, detail="No tienes permiso para modificar las rutinas de este socio.")
             
     success = rutina_service.eliminar_rutina(db, rutina_id)
     return None
@@ -98,8 +98,8 @@ async def asignar_rutina_multiples(
     for s_id in data.socios_ids:
         if _current_user.rol == "entrenador":
             socio = socio_service.obtener_socio(db, s_id)
-            if socio and socio.profesor_id != _current_user.id:
-                raise HTTPException(status_code=403, detail="No tienes permiso para asignar rutinas a uno de los socios seleccionados.")
+            # if socio and socio.profesor_id != _current_user.id:
+            #     raise HTTPException(status_code=403, detail="No tienes permiso para asignar rutinas a uno de los socios seleccionados.")
                 
         nueva_rutina_data = RutinaCreate(
             socio_id=s_id,
