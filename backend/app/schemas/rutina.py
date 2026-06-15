@@ -8,8 +8,6 @@ class RutinaBase(BaseModel):
     entrenador_id: Optional[int] = None
     nombre: str
     descripcion: Optional[str] = None
-    fecha_inicio: Optional[date] = None
-    fecha_fin: Optional[date] = None
     contenido: Optional[str] = None
 
 
@@ -22,16 +20,12 @@ class RutinaUpdate(BaseModel):
     socio_id: Optional[int] = None
     nombre: Optional[str] = None
     descripcion: Optional[str] = None
-    fecha_inicio: Optional[date] = None
-    fecha_fin: Optional[date] = None
-    estado: Optional[str] = None
     contenido: Optional[str] = None
     entrenador_id: Optional[int] = None
 
 
 class RutinaResponse(RutinaBase):
     id: int
-    estado: Optional[str] = "activa"
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 

@@ -240,18 +240,28 @@ export default function Socios() {
   const [socioPagos, setSocioPagos] = useState([]);
   const [loadingPagos, setLoadingPagos] = useState(false);
   const [allPagosLoaded, setAllPagosLoaded] = useState(false);
+  
+  const [socioRutinas, setSocioRutinas] = useState([]);
+  const [loadingRutinas, setLoadingRutinas] = useState(false);
 
   const openProfile = async (socio) => {
     setProfileSocio(socio);
     setSocioPagos([]);
+    setSocioRutinas([]);
     setAllPagosLoaded(false);
     setLoadingPagos(true);
+    setLoadingRutinas(true);
     try {
-      const res = await api.get(`/pagos/?socio_id=${socio.id}&limit=10`);
-      setSocioPagos(res.data);
-      if (res.data.length < 10) setAllPagosLoaded(true);
+      const [resPagos, resRutinas] = await Promise.all([
+        api.get(`/pagos/?socio_id=${socio.id}&limit=10`),
+        api.get(`/rutinas/socio/${socio.id}`)
+      ]);
+      setSocioPagos(resPagos.data);
+      if (resPagos.data.length < 10) setAllPagosLoaded(true);
+      setSocioRutinas(resRutinas.data);
     } catch { /* handle */ }
     setLoadingPagos(false);
+    setLoadingRutinas(false);
   };
 
   const loadAllPagos = async () => {
@@ -463,6 +473,31 @@ export default function Socios() {
                       >
                         Salir
                       </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Rutinas Asignadas */}
+            <div className="bg-surface-800/80 border border-gray-700/50 rounded-lg p-5 mb-6">
+              <h3 className="text-lg font-semibold text-gray-200 mb-4">Rutinas Asignadas</h3>
+              
+              {loadingRutinas ? (
+                <p className="text-gray-400">Cargando rutinas...</p>
+              ) : socioRutinas.length === 0 ? (
+                <p className="text-gray-500 italic">No tiene rutinas asignadas.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {socioRutinas.map(r => (
+                    <div key={r.id} className="bg-surface-700 p-3 rounded flex flex-col border border-gray-600/50">
+                      <div className="flex justify-between items-start mb-1">
+                        <span className="font-medium text-gray-200">{r.nombre}</span>
+                        <span className={`text-xs px-2 py-0.5 rounded ${r.estado === 'activa' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-gray-500/20 text-gray-400'}`}>
+                          {r.estado}
+                        </span>
+                      </div>
+                      {r.descripcion && <p className="text-xs text-gray-400 line-clamp-2">{r.descripcion}</p>}
                     </div>
                   ))}
                 </div>

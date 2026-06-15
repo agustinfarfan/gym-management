@@ -3,7 +3,7 @@ import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
 import { Pencil, Trash2, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 
-const emptyForm = { nombre: '', apellido: '', email: '', password: '', telefono: '', dni: '', rol: 'entrenador', activo: true, legajo: '', especialidades: '' };
+const emptyForm = { nombre: '', apellido: '', email: '', password: '', telefono: '', dni: '', rol: 'entrenador', activo: true, legajo: '', especialidades: '', sucursal_id: '' };
 
 export default function Entrenadores() {
   const [admins, setAdmins] = useState([]);
@@ -70,7 +70,7 @@ export default function Entrenadores() {
     setForm({
       nombre: a.nombre, apellido: a.apellido, email: a.email, password: '',
       telefono: a.telefono || '', dni: a.dni || '', rol: a.rol, activo: a.activo !== false,
-      legajo: a.legajo || '', especialidades: a.especialidades || '',
+      legajo: a.legajo || '', especialidades: a.especialidades || '', sucursal_id: a.sucursal_id || ''
     });
     setShowModal(true);
   };
@@ -96,8 +96,10 @@ export default function Entrenadores() {
 
       if (editing) {
         const { password, ...payload } = payloadToSend;
+        payload.sucursal_id = payload.sucursal_id ? Number(payload.sucursal_id) : null;
         await api.put(`/admin/${editing.id}`, payload);
       } else {
+        payloadToSend.sucursal_id = payloadToSend.sucursal_id ? Number(payloadToSend.sucursal_id) : null;
         await api.post('/admin/', payloadToSend);
       }
       setShowModal(false);
@@ -121,6 +123,10 @@ export default function Entrenadores() {
     { key: 'rol', label: 'Rol', render: (r) => (
       <span className={r.rol === 'administrador' || r.rol === 'admin' ? 'badge-info' : 'badge-success'}>{r.rol}</span>
     )},
+    { key: 'sucursal', label: 'Sucursal', render: (r) => {
+      const suc = sucursales.find(s => s.id === r.sucursal_id);
+      return suc ? suc.nombre : '-';
+    }},
     { key: 'activo', label: 'Estado', render: (r) => (
       <span className={r.activo ? 'badge-success' : 'badge-danger'}>{r.activo ? 'Activo' : 'Inactivo'}</span>
     )},
@@ -280,6 +286,12 @@ export default function Entrenadores() {
                 <div><span className="text-gray-500 block mb-0.5">Email</span> <span className="text-gray-200">{profileAdmin.email || '-'}</span></div>
                 <div><span className="text-gray-500 block mb-0.5">Teléfono</span> <span className="text-gray-200">{profileAdmin.telefono || '-'}</span></div>
                 <div><span className="text-gray-500 block mb-0.5">Legajo</span> <span className="text-gray-200">{profileAdmin.legajo || '-'}</span></div>
+                <div>
+                  <span className="text-gray-500 block mb-0.5">Sucursal</span> 
+                  <span className="text-gray-200">
+                    {sucursales.find(s => s.id === profileAdmin.sucursal_id)?.nombre || '-'}
+                  </span>
+                </div>
                 <div className="col-span-2"><span className="text-gray-500 block mb-0.5">Especialidades</span> <span className="text-gray-200">{profileAdmin.especialidades || '-'}</span></div>
               </div>
             </div>
@@ -379,6 +391,15 @@ export default function Entrenadores() {
                     <option value="false">Inactivo</option>
                   </select>
                 </div>
+              </div>
+              <div>
+                <label className="label">Sucursal Asignada</label>
+                <select className="input-field" value={form.sucursal_id} onChange={(e) => setForm({ ...form, sucursal_id: e.target.value })}>
+                  <option value="">Ninguna / No especificada</option>
+                  {sucursales.map(s => (
+                    <option key={s.id} value={s.id}>{s.nombre}</option>
+                  ))}
+                </select>
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancelar</button>

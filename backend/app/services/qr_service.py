@@ -22,7 +22,9 @@ from sqlalchemy.orm import Session
 
 from app.models.qr_edificio import QREdificio
 from app.models.sucursal import Sucursal
+from app.models.rutina import Rutina
 from app.config import get_settings
+import json
 
 logger = logging.getLogger(__name__)
 
@@ -191,6 +193,7 @@ def enviar_qr_por_mail(
     socio_nombre: str,
     ruta_imagen: str,
     sucursal_nombre: Optional[str] = None,
+    rutinas: list[Rutina] = None,
 ) -> bool:
     """
     Envía el correo con el QR de acceso al edificio adjunto.
@@ -224,10 +227,30 @@ def enviar_qr_por_mail(
         msg["To"] = socio_email
         msg["Subject"] = f"Tu código QR de acceso al edificio{sede_str} - Gimnasio"
 
+        rutinas_texto = ""
+        if rutinas:
+            rutinas_texto += "\n\nTus rutinas activas:\n"
+            for r in rutinas:
+                rutinas_texto += f"\n- {r.nombre}"
+                if r.descripcion:
+                    rutinas_texto += f": {r.descripcion}"
+                if r.contenido:
+                    try:
+                        ejercicios = json.loads(r.contenido)
+                        if isinstance(ejercicios, list):
+                            for ej in ejercicios:
+                                rutinas_texto += f"\n  * {ej.get('nombre', 'Ejercicio')}: {ej.get('series', '-')} series x {ej.get('repeticiones', '-')} reps."
+                                if ej.get('descanso'):
+                                    rutinas_texto += f" (Descanso: {ej.get('descanso')})"
+                    except:
+                        pass
+            rutinas_texto += "\n"
+
         cuerpo = (
             f"Hola {socio_nombre},\n\n"
             f"Te enviamos tu código QR de acceso al edificio{sede_str} actualizado.\n"
-            "Por favor, presentalo en la entrada del edificio para poder ingresar.\n\n"
+            "Por favor, presentalo en la entrada del edificio para poder ingresar.\n"
+            f"{rutinas_texto}\n"
             "Saludos,\nEl equipo del Gimnasio"
         )
         msg.attach(MIMEText(cuerpo, "plain", "utf-8"))
@@ -271,7 +294,7 @@ def enviar_qr_por_mail(
 # Orquestación del despacho completo
 # ─────────────────────────────────────────────────────────────────────────────
 
-def despachar_qr_a_socios(db: Session, sucursal_id: int) -> dict:
+def despachar_qr_a_socios(db: Session, sucursal_id: int, socios_ids: Optional[list[int]] = None) -> dict:
     """
     Orquesta el despacho del QR de una sucursal a todos los socios elegibles.
 
@@ -308,16 +331,22 @@ def despachar_qr_a_socios(db: Session, sucursal_id: int) -> dict:
 
     elegibles, bloqueados = obtener_socios_elegibles(db, sucursal_id=sucursal_id)
 
+    if socios_ids is not None:
+        elegibles = [s for s in elegibles if s['id'] in socios_ids]
+
     enviados = []
     errores = []
 
     for socio in elegibles:
         nombre_completo = f"{socio['nombre']} {socio['apellido']}"
+        rutinas = db.query(Rutina).filter(Rutina.socio_id == socio["id"]).all()
+
         ok = enviar_qr_por_mail(
             socio["email"],
             nombre_completo,
             ruta_absoluta,
             sucursal_nombre=sucursal_nombre,
+            rutinas=rutinas
         )
         if ok:
             enviados.append(socio)

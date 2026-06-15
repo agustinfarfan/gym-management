@@ -24,6 +24,7 @@ def get_clases(
     # Calcular inscriptos para cada clase
     for clase in clases:
         clase.inscriptos_count = len(clase.socios)
+        clase.sucursal_nombre = clase.sucursal.nombre if clase.sucursal else None
     return clases
 
 
@@ -33,11 +34,15 @@ def create_clase(clase_data: ClaseCreate, db: Session = Depends(get_db)):
     if not profesor:
         raise HTTPException(status_code=404, detail="Profesor no encontrado")
 
+    if profesor.sucursal_id:
+        clase_data.sucursal_id = profesor.sucursal_id
+
     nueva_clase = Clase(**clase_data.model_dump())
     db.add(nueva_clase)
     db.commit()
     db.refresh(nueva_clase)
     nueva_clase.inscriptos_count = 0
+    nueva_clase.sucursal_nombre = nueva_clase.sucursal.nombre if nueva_clase.sucursal else None
     return nueva_clase
 
 
@@ -51,6 +56,11 @@ def update_clase(clase_id: int, clase_data: ClaseUpdate, db: Session = Depends(g
         profesor = db.query(Administrador).filter(Administrador.id == clase_data.profesor_id).first()
         if not profesor:
             raise HTTPException(status_code=404, detail="Profesor no encontrado")
+        if profesor.sucursal_id:
+            clase_data.sucursal_id = profesor.sucursal_id
+    else:
+        if clase.profesor and clase.profesor.sucursal_id:
+            clase_data.sucursal_id = clase.profesor.sucursal_id
 
     update_data = clase_data.model_dump(exclude_unset=True)
     for key, value in update_data.items():
@@ -59,6 +69,7 @@ def update_clase(clase_id: int, clase_data: ClaseUpdate, db: Session = Depends(g
     db.commit()
     db.refresh(clase)
     clase.inscriptos_count = len(clase.socios)
+    clase.sucursal_nombre = clase.sucursal.nombre if clase.sucursal else None
     return clase
 
 

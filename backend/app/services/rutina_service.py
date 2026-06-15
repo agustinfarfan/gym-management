@@ -2,11 +2,15 @@ from sqlalchemy.orm import Session
 from typing import Optional
 import json
 import logging
+import smtplib
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 
 from app.models.rutina import Rutina
 from app.models.socio import Socio
 from app.schemas.rutina import RutinaCreate, RutinaUpdate
 from app.utils.email import send_email_html
+from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -34,12 +38,10 @@ def obtener_rutinas(db: Session) -> list[Rutina]:
 
 
 def obtener_rutinas_por_socio(
-    db: Session, socio_id: int, estado: Optional[str] = None
+    db: Session, socio_id: int
 ) -> list[Rutina]:
     query = db.query(Rutina).filter(Rutina.socio_id == socio_id)
-    if estado:
-        query = query.filter(Rutina.estado == estado)
-    return query.order_by(Rutina.fecha_inicio.desc()).all()
+    return query.order_by(Rutina.id.desc()).all()
 
 
 def obtener_rutina(db: Session, rutina_id: int) -> Rutina | None:
@@ -112,8 +114,6 @@ def _enviar_rutina_email(db: Session, rutina: Rutina) -> bool:
         ejercicios=ejercicios,
         contenido_texto=rutina.contenido if not ejercicios else None,
         entrenador_nombre=entrenador_nombre,
-        fecha_inicio=str(rutina.fecha_inicio) if rutina.fecha_inicio else None,
-        fecha_fin=str(rutina.fecha_fin) if rutina.fecha_fin else None,
     )
 
     asunto = f"Tu Rutina de Entrenamiento: {rutina.nombre}"
@@ -129,8 +129,6 @@ def _generar_html_rutina(
     ejercicios: list[dict],
     contenido_texto: str | None,
     entrenador_nombre: str,
-    fecha_inicio: str | None,
-    fecha_fin: str | None,
 ) -> str:
     """Genera un HTML responsive mobile-first para la rutina."""
 
@@ -181,15 +179,7 @@ def _generar_html_rutina(
     else:
         contenido_section = '<p style="color:#94a3b8;margin-top:16px;">No hay ejercicios definidos en esta rutina.</p>'
 
-    # Fechas
-    fechas_html = ""
-    if fecha_inicio or fecha_fin:
-        fechas_html = '<div style="display:flex;gap:20px;margin-top:12px;">'
-        if fecha_inicio:
-            fechas_html += f'<span style="color:#94a3b8;font-size:13px;">📅 Inicio: <strong style="color:#e2e8f0;">{fecha_inicio}</strong></span>'
-        if fecha_fin:
-            fechas_html += f'<span style="color:#94a3b8;font-size:13px;">🏁 Fin: <strong style="color:#e2e8f0;">{fecha_fin}</strong></span>'
-        fechas_html += '</div>'
+
 
     # Descripción
     desc_html = ""
@@ -232,7 +222,6 @@ def _generar_html_rutina(
                             <div style="background:#0f172a;border-radius:10px;padding:16px;border-left:4px solid #6366f1;">
                                 <h2 style="margin:0;color:#f1f5f9;font-size:18px;">📋 {rutina_nombre}</h2>
                                 {desc_html}
-                                {fechas_html}
                             </div>
 
                             <!-- Ejercicios -->
@@ -261,3 +250,87 @@ def _generar_html_rutina(
     </table>
 </body>
 </html>"""
+
+def enviar_rutinas_mail(socio_email: str, socio_nombre: str, rutinas: list) -> bool:
+    settings = get_settings()
+
+    if not settings.SMTP_ENABLED:
+        logger.info("SMTP deshabilitado. Simulando envío de Rutinas a %s (%s).", socio_nombre, socio_email)
+        return True
+
+    try:
+        msg = MIMEMultipart()
+        msg["From"] = settings.SMTP_FROM or settings.SMTP_USER
+        msg["To"] = socio_email
+        msg["Subject"] = "Tus Rutinas Actualizadas - Gimnasio"
+
+        rutinas_texto = ""
+        for r in rutinas:
+            rutinas_texto += f"\n- {r.nombre}"
+            if r.descripcion:
+                rutinas_texto += f": {r.descripcion}"
+            if r.contenido:
+                try:
+                    ejercicios = json.loads(r.contenido)
+                    if isinstance(ejercicios, list):
+                        for ej in ejercicios:
+                            rutinas_texto += f"\n  * {ej.get('nombre', 'Ejercicio')}: {ej.get('series', '-')} series x {ej.get('repeticiones', '-')} reps."
+                            if ej.get('descanso'):
+                                rutinas_texto += f" (Descanso: {ej.get('descanso')})"
+                except:
+                    pass
+        rutinas_texto += "\n"
+
+        cuerpo = (
+            f"Hola {socio_nombre},\n\n"
+            f"Te enviamos el detalle de tus rutinas activas asignadas:\n"
+            f"{rutinas_texto}\n"
+            "Saludos,\nEl equipo del Gimnasio"
+        )
+        msg.attach(MIMEText(cuerpo, "plain", "utf-8"))
+
+        timeout = 10
+        if settings.SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout) as server:
+                if settings.SMTP_USER and settings.SMTP_PASSWORD:
+                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                server.sendmail(msg["From"], socio_email, msg.as_string())
+        else:
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=timeout) as server:
+                server.ehlo()
+                server.starttls()
+                if settings.SMTP_USER and settings.SMTP_PASSWORD:
+                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                server.sendmail(msg["From"], socio_email, msg.as_string())
+
+        return True
+    except Exception as exc:
+        logger.error("Error al enviar rutinas a %s (%s): %s", socio_nombre, socio_email, exc)
+def despachar_rutinas_por_mail(db: Session, socios_ids: list[int] = None) -> dict:
+    from app.models.socio import Socio
+    from sqlalchemy import func
+    query = db.query(Socio).filter(func.lower(Socio.estado) == "activo")
+    if socios_ids is not None and len(socios_ids) > 0:
+        query = query.filter(Socio.id.in_(socios_ids))
+
+    socios = query.all()
+
+    enviados = 0
+    errores = []
+
+    for socio in socios:
+        rutinas = db.query(Rutina).filter(Rutina.socio_id == socio.id).all()
+        if not rutinas:
+            if socios_ids is not None and len(socios_ids) > 0:
+                errores.append({"id": socio.id, "nombre": socio.nombre, "apellido": socio.apellido})
+            continue
+            
+        nombre_completo = f"{socio.nombre} {socio.apellido}"
+        ok = enviar_rutinas_mail(socio.email, nombre_completo, rutinas)
+        
+        if ok:
+            enviados += 1
+        else:
+            errores.append({"id": socio.id, "nombre": socio.nombre, "apellido": socio.apellido})
+            
+    return {"enviados": enviados, "errores": len(errores)}

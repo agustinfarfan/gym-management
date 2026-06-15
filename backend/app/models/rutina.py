@@ -12,9 +12,6 @@ class Rutina(Base):
     entrenador_id = Column(Integer, ForeignKey("administradores.id", ondelete="SET NULL"), nullable=True)
     nombre = Column(String(150), nullable=False)
     descripcion = Column(Text)
-    fecha_inicio = Column(Date)
-    fecha_fin = Column(Date)
-    estado = Column(String(20))  # activa | completada | cancelada
     contenido = Column(Text)  # JSON string con detalle de ejercicios
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())

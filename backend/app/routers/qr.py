@@ -12,7 +12,8 @@ import os
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
+from pydantic import BaseModel
 
 from app.schemas.qr import QREdificioResponse, DespachoResultado
 from app.services import qr_service
@@ -30,6 +31,9 @@ MIME_TYPES = {
     ".webp": "image/webp",
     ".gif": "image/gif",
 }
+
+class ReenviarPayload(BaseModel):
+    socios_ids: Optional[list[int]] = None
 
 
 # ── helpers internos ──────────────────────────────────────────────────────────
@@ -140,6 +144,7 @@ async def subir_qr(
 )
 async def reenviar_qr(
     sucursal_id: int,
+    payload: Optional[ReenviarPayload] = None,
     db: Session = Depends(get_db),
     _current_user=Depends(require_admin_role),
 ):
@@ -153,7 +158,8 @@ async def reenviar_qr(
             detail="No hay ningún QR vigente para esta sucursal. Cargue uno primero.",
         )
 
-    resultado = qr_service.despachar_qr_a_socios(db, sucursal_id)
+    socios_ids = payload.socios_ids if payload else None
+    resultado = qr_service.despachar_qr_a_socios(db, sucursal_id, socios_ids)
     return DespachoResultado(**resultado)
 
 

@@ -3,7 +3,17 @@ import api from '../api/axiosConfig';
 import DataTable from '../components/DataTable';
 import { SlidersHorizontal, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 
-const emptyForm = { especialidad: '', profesor_id: '', cupo_maximo: '' };
+const DIAS_SEMANA = [
+  { id: 'Lunes', initial: 'L' },
+  { id: 'Martes', initial: 'M' },
+  { id: 'Miércoles', initial: 'X' },
+  { id: 'Jueves', initial: 'J' },
+  { id: 'Viernes', initial: 'V' },
+  { id: 'Sábado', initial: 'S' },
+  { id: 'Domingo', initial: 'D' },
+];
+
+const emptyForm = { especialidad: '', profesor_id: '', cupo_maximo: '', dias: '', horarios: '', sucursal_id: '' };
 
 export default function Clases() {
   const [clases, setClases] = useState([]);
@@ -14,7 +24,9 @@ export default function Clases() {
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState('');
   const [profesorFilter, setProfesorFilter] = useState('');
+  const [sucursalFilter, setSucursalFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [sucursales, setSucursales] = useState([]);
   
   // Modal Alumnos
   const [showSociosModal, setShowSociosModal] = useState(false);
@@ -32,6 +44,7 @@ export default function Clases() {
     try {
       const params = {};
       if (profesorFilter) params.profesor_id = profesorFilter;
+      if (sucursalFilter) params.sucursal_id = sucursalFilter;
       const res = await api.get('/clases/', { params });
       setClases(res.data);
     } catch { /* handle error */ }
@@ -45,13 +58,41 @@ export default function Clases() {
     } catch { /* handle error */ }
   };
 
+  const fetchSucursales = async () => {
+    try {
+      const res = await api.get('/sucursales/');
+      setSucursales(res.data);
+    } catch { /* handle error */ }
+  };
+
   useEffect(() => {
     fetchClases();
-  }, [profesorFilter]);
+  }, [profesorFilter, sucursalFilter]);
 
   useEffect(() => {
     fetchEntrenadores();
+    fetchSucursales();
   }, []);
+
+  useEffect(() => {
+    if (form.profesor_id) {
+      const p = entrenadores.find(e => e.id === Number(form.profesor_id));
+      if (p && p.sucursal_id) {
+        setForm(prev => ({ ...prev, sucursal_id: p.sucursal_id.toString() }));
+      }
+    }
+  }, [form.profesor_id, entrenadores]);
+
+  const toggleDia = (diaId) => {
+    let currentDias = form.dias ? form.dias.split(', ').filter(Boolean) : [];
+    if (currentDias.includes(diaId)) {
+      currentDias = currentDias.filter(d => d !== diaId);
+    } else {
+      currentDias.push(diaId);
+    }
+    currentDias.sort((a, b) => DIAS_SEMANA.findIndex(d => d.id === a) - DIAS_SEMANA.findIndex(d => d.id === b));
+    setForm({ ...form, dias: currentDias.join(', ') });
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -65,6 +106,9 @@ export default function Clases() {
       especialidad: clase.especialidad,
       profesor_id: clase.profesor_id,
       cupo_maximo: clase.cupo_maximo,
+      dias: clase.dias || '',
+      horarios: clase.horarios || '',
+      sucursal_id: clase.sucursal_id || ''
     });
     setShowModal(true);
   };
@@ -94,6 +138,7 @@ export default function Clases() {
         ...form,
         profesor_id: Number(form.profesor_id),
         cupo_maximo: Number(form.cupo_maximo),
+        sucursal_id: form.sucursal_id ? Number(form.sucursal_id) : null,
       };
       if (editing) {
         await api.put(`/clases/${editing.id}`, payload);
@@ -143,6 +188,9 @@ export default function Clases() {
         );
       }
     },
+    { key: 'dias', label: 'Días', render: (r) => r.dias || '-' },
+    { key: 'horarios', label: 'Horarios', render: (r) => r.horarios || '-' },
+    { key: 'sucursal', label: 'Sucursal', render: (r) => r.sucursal_nombre || '-' },
   ];
 
   return (
@@ -188,10 +236,22 @@ export default function Clases() {
               </select>
             </div>
 
-            {(search || profesorFilter) && (
+            <div>
+              <label className="label text-xs">Sucursal</label>
+              <select 
+                className="input-field"
+                value={sucursalFilter}
+                onChange={(e) => setSucursalFilter(e.target.value)}
+              >
+                <option value="">Todas las Sucursales</option>
+                {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+              </select>
+            </div>
+
+            {(search || profesorFilter || sucursalFilter) && (
               <div className="col-span-1 sm:col-span-2 md:col-span-4 flex justify-end">
                 <button 
-                  onClick={() => { setSearch(''); setProfesorFilter(''); }}
+                  onClick={() => { setSearch(''); setProfesorFilter(''); setSucursalFilter(''); }}
                   className="text-red-400 hover:bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20 text-sm whitespace-nowrap transition-colors flex items-center gap-2"
                 >
                   <Trash2 className="w-4 h-4" /> Limpiar Filtros
@@ -262,6 +322,59 @@ export default function Clases() {
                   onChange={(e) => setForm({...form, cupo_maximo: e.target.value})} 
                   required 
                 />
+              </div>
+              <div>
+                <label className="label">Sucursal</label>
+                <select 
+                  className="input-field" 
+                  value={form.sucursal_id} 
+                  onChange={(e) => setForm({...form, sucursal_id: e.target.value})} 
+                  required
+                  disabled={!!(form.profesor_id && entrenadores.find(e => e.id === Number(form.profesor_id))?.sucursal_id)}
+                >
+                  <option value="">Seleccione una sucursal...</option>
+                  {sucursales.map(s => (
+                    <option key={s.id} value={s.id}>{s.nombre}</option>
+                  ))}
+                </select>
+                {form.profesor_id && entrenadores.find(e => e.id === Number(form.profesor_id))?.sucursal_id && (
+                  <p className="text-xs text-primary-400 mt-1">Sucursal asignada automáticamente por el profesor.</p>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Días</label>
+                  <div className="flex gap-2 flex-wrap">
+                    {DIAS_SEMANA.map(d => {
+                      const isSelected = form.dias && form.dias.split(', ').includes(d.id);
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => toggleDia(d.id)}
+                          title={d.id}
+                          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-bold text-sm transition-colors ${
+                            isSelected ? 'bg-primary-500 text-white' : 'bg-surface-700 text-gray-400 hover:bg-surface-600 border border-gray-600'
+                          }`}
+                        >
+                          {d.initial}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {form.dias && <p className="text-xs text-primary-400 mt-2">{form.dias}</p>}
+                </div>
+                <div>
+                  <label className="label">Horarios</label>
+                  <input 
+                    type="text" 
+                    className="input-field" 
+                    value={form.horarios} 
+                    onChange={(e) => setForm({...form, horarios: e.target.value})} 
+                    placeholder="Ej: 15:00 a 16:00"
+                    required 
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-3 pt-4 border-t border-gray-700/50">
                 <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancelar</button>

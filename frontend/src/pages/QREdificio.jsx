@@ -38,6 +38,10 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
   const [error, setError]                 = useState(null);
   const [mostrarBloqueados, setMostrarBloq] = useState(false);
   const [mostrarEnviados, setMostrarEnv]    = useState(false);
+  const [showReenviarModal, setShowReenviarModal] = useState(false);
+  const [sociosParaReenviar, setSociosParaReenviar] = useState([]);
+  const [selectedSociosIds, setSelectedSociosIds] = useState([]);
+  const [modalSearch, setModalSearch] = useState('');
   const fileInputRef = useRef(null);
 
   const handleFileChange = (e) => {
@@ -74,10 +78,9 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setResultado(res.data);
-      setArchivo(null);
-      setPreview(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
       onRefresh();
+      alert(`QR cargado y procesado.\nEnviados: ${res.data.enviados}\nBloqueados por deuda: ${res.data.bloqueados}\nErrores: ${res.data.errores?.length || 0}`);
     } catch (err) {
       const msg = err.response?.data?.detail || 'Ocurrió un error al subir el QR.';
       setError(typeof msg === 'string' ? msg : JSON.stringify(msg));
@@ -86,13 +89,36 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
     }
   };
 
+  const openReenviarModal = async () => {
+    try {
+      const res = await api.get('/socios/');
+      setSociosParaReenviar(res.data.filter(s => s.estado && s.estado.toLowerCase() === 'activo' && s.sucursal_id === sucursal.id));
+      setSelectedSociosIds([]);
+      setModalSearch('');
+      setShowReenviarModal(true);
+    } catch (err) {
+      setError("Error al cargar socios para reenviar.");
+    }
+  };
+
+  const toggleSocioSelection = (id) => {
+    if (selectedSociosIds.includes(id)) {
+      setSelectedSociosIds(selectedSociosIds.filter(sId => sId !== id));
+    } else {
+      setSelectedSociosIds([...selectedSociosIds, id]);
+    }
+  };
+
   const handleReenviar = async () => {
     setEnviando(true);
     setError(null);
     setResultado(null);
+    setShowReenviarModal(false);
     try {
-      const res = await api.post(`/qr/${sucursal.id}/reenviar`);
+      const payload = selectedSociosIds.length > 0 ? { socios_ids: selectedSociosIds } : {};
+      const res = await api.post(`/qr/${sucursal.id}/reenviar`, payload);
       setResultado(res.data);
+      alert(`QR enviados exitosamente.\nEnviados: ${res.data.enviados}\nBloqueados por deuda: ${res.data.bloqueados}\nErrores: ${res.data.errores?.length || 0}`);
     } catch (err) {
       const msg = err.response?.data?.detail || 'Error al reenviar el QR.';
       setError(typeof msg === 'string' ? msg : JSON.stringify(msg));
@@ -112,7 +138,7 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
           {qrVigente && (
             <button
               id={`btn-reenviar-qr-${sucursal.id}`}
-              onClick={handleReenviar}
+              onClick={openReenviarModal}
               disabled={enviando}
               className="btn-secondary text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -372,6 +398,90 @@ function PanelSucursal({ sucursal, qrVigente, previewUrl, loadingPreview, onRefr
               </ul>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Reenviar Modal */}
+      {showReenviarModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="card w-full max-w-5xl p-6 animate-fade-in max-h-[90vh] flex flex-col">
+            <h2 className="text-xl font-bold text-gray-100 mb-2">Reenviar QR a Socios</h2>
+            <p className="text-gray-400 text-sm mb-4">Seleccioná a qué socios enviarles el QR (y sus rutinas). Si no seleccionás ninguno, se enviará a TODOS los socios activos al día.</p>
+            
+            <div className="flex justify-between items-center mb-3">
+              <input 
+                type="text" 
+                placeholder="Buscar por nombre, email o DNI..." 
+                className="input-field w-1/2"
+                value={modalSearch}
+                onChange={(e) => setModalSearch(e.target.value)}
+              />
+              <div className="flex gap-3">
+                <button 
+                  onClick={() => setSelectedSociosIds(sociosParaReenviar.map(s => s.id))}
+                  className="text-sm text-primary-400 hover:text-primary-300"
+                >
+                  Seleccionar Todos
+                </button>
+                <button 
+                  onClick={() => setSelectedSociosIds([])}
+                  className="text-sm text-gray-400 hover:text-gray-300"
+                >
+                  Limpiar Selección
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-surface-900 border border-gray-700 rounded-lg p-4 overflow-y-auto flex-grow max-h-[500px] mb-4">
+              {sociosParaReenviar.length === 0 ? (
+                <p className="text-center text-gray-500 py-4">No hay socios activos disponibles en esta sucursal.</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {sociosParaReenviar
+                    .filter(s => {
+                      if (!modalSearch) return true;
+                      const term = modalSearch.toLowerCase();
+                      const full = `${s.nombre || ''} ${s.apellido || ''} ${s.email || ''} ${s.dni || ''}`.toLowerCase();
+                      return full.includes(term);
+                    })
+                    .map(s => (
+                    <label key={s.id} className="flex items-center gap-3 p-3 rounded hover:bg-surface-700 cursor-pointer transition-colors border border-gray-700/50">
+                      <input 
+                        type="checkbox" 
+                        className="w-4 h-4 rounded border-gray-600 text-primary-500 focus:ring-primary-500 bg-surface-800"
+                        checked={selectedSociosIds.includes(s.id)}
+                        onChange={() => toggleSocioSelection(s.id)}
+                      />
+                      <div className="flex flex-col truncate">
+                        <span className="text-gray-200 font-medium truncate">{s.nombre} {s.apellido}</span>
+                        <span className="text-gray-500 text-xs truncate">{s.email}</span>
+                      </div>
+                    </label>
+                  ))}
+                  {sociosParaReenviar.filter(s => {
+                      if (!modalSearch) return true;
+                      const term = modalSearch.toLowerCase();
+                      const full = `${s.nombre || ''} ${s.apellido || ''} ${s.email || ''} ${s.dni || ''}`.toLowerCase();
+                      return full.includes(term);
+                    }).length === 0 && (
+                      <p className="text-center text-gray-500 py-4 col-span-full">No se encontraron socios que coincidan con la búsqueda.</p>
+                  )}
+                </div>
+              )}
+            </div>
+            
+            <div className="flex justify-between items-center pt-2 border-t border-gray-700/50 mt-2">
+              <span className="text-sm text-gray-400">
+                {selectedSociosIds.length === 0 ? 'Se enviará a TODOS los elegibles' : `${selectedSociosIds.length} socio(s) seleccionado(s)`}
+              </span>
+              <div className="flex gap-3">
+                <button onClick={() => setShowReenviarModal(false)} className="btn-secondary">Cancelar</button>
+                <button onClick={handleReenviar} className="btn-primary">
+                  Confirmar Envío
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

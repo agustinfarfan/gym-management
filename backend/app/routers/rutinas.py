@@ -5,6 +5,10 @@ from typing import Optional
 from app.schemas.rutina import RutinaCreate, RutinaUpdate, RutinaResponse, AsignarRutinaRequest
 from app.services import rutina_service, socio_service
 from app.utils.dependencies import get_db, get_current_user
+from pydantic import BaseModel
+
+class EnviarRutinasPayload(BaseModel):
+    socios_ids: Optional[list[int]] = None
 
 router = APIRouter()
 
@@ -35,11 +39,10 @@ async def obtener_plantillas(
 @router.get("/socio/{socio_id}", response_model=list[RutinaResponse])
 async def rutinas_por_socio(
     socio_id: int,
-    estado: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ):
-    return rutina_service.obtener_rutinas_por_socio(db, socio_id, estado)
+    return rutina_service.obtener_rutinas_por_socio(db, socio_id)
 
 
 @router.put("/{rutina_id}", response_model=RutinaResponse)
@@ -103,9 +106,16 @@ async def asignar_rutina_multiples(
             entrenador_id=plantilla.entrenador_id,
             nombre=plantilla.nombre,
             descripcion=plantilla.descripcion,
-            fecha_inicio=plantilla.fecha_inicio,
-            fecha_fin=plantilla.fecha_fin,
             contenido=plantilla.contenido
         )
         rutina_service.crear_rutina(db, nueva_rutina_data)
     return {"message": f"Rutina asignada a {len(data.socios_ids)} socios"}
+
+@router.post("/despachar", status_code=status.HTTP_200_OK)
+async def despachar_rutinas(
+    payload: EnviarRutinasPayload,
+    db: Session = Depends(get_db),
+    _current_user=Depends(get_current_user),
+):
+    resultado = rutina_service.despachar_rutinas_por_mail(db, payload.socios_ids)
+    return resultado

@@ -19,11 +19,19 @@ export default function Rutinas() {
   const [viewing, setViewing] = useState(null); // For viewing details
   
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ nombre: '', descripcion: '', fecha_inicio: '', fecha_fin: '', contenido: '', ejercicios: [] });
+  const [form, setForm] = useState({ nombre: '', descripcion: '', contenido: '', ejercicios: [] });
   
-  // Assign state
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [selectedRutinasIds, setSelectedRutinasIds] = useState([]);
+
+  // Despacho state
+  const [showDespachoModal, setShowDespachoModal] = useState(false);
+  const [sociosParaDespacho, setSociosParaDespacho] = useState([]);
+  const [selectedSociosDespachoIds, setSelectedSociosDespachoIds] = useState([]);
+  const [enviandoRutinas, setEnviandoRutinas] = useState(false);
+  const [modalSearch, setModalSearch] = useState('');
+  const [modalSucursalFilter, setModalSucursalFilter] = useState('');
+  const [sucursalesDisponibles, setSucursalesDisponibles] = useState([]);
 
   useEffect(() => {
     api.get('/socios/').then((res) => setSocios(res.data)).catch(() => {});
@@ -68,7 +76,7 @@ export default function Rutinas() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ nombre: '', descripcion: '', fecha_inicio: '', fecha_fin: '', contenido: '', ejercicios: [] });
+    setForm({ nombre: '', descripcion: '', contenido: '', ejercicios: [] });
     setShowModal(true);
   };
 
@@ -86,8 +94,6 @@ export default function Rutinas() {
     setForm({
       nombre: r.nombre,
       descripcion: r.descripcion || '',
-      fecha_inicio: r.fecha_inicio || '',
-      fecha_fin: r.fecha_fin || '',
       contenido: r.contenido || '',
       ejercicios: parsedEjercicios
     });
@@ -107,8 +113,6 @@ export default function Rutinas() {
     
     delete payload.ejercicios;
     
-    if (!payload.fecha_inicio) delete payload.fecha_inicio;
-    if (!payload.fecha_fin) delete payload.fecha_fin;
     if (!payload.contenido) delete payload.contenido;
 
     // Si estamos editando una rutina asignada (no es plantilla), mantenemos el socio_id
@@ -166,6 +170,45 @@ export default function Rutinas() {
     }
   };
 
+  const openDespachoModal = async () => {
+    try {
+      const [resSocios, resSucursales] = await Promise.all([
+        api.get('/socios/'),
+        api.get('/sucursales/', { params: { activo: true } })
+      ]);
+      setSociosParaDespacho(resSocios.data.filter(s => s.estado && s.estado.toLowerCase() === 'activo'));
+      setSucursalesDisponibles(resSucursales.data || []);
+      setSelectedSociosDespachoIds([]);
+      setModalSearch('');
+      setModalSucursalFilter('');
+      setShowDespachoModal(true);
+    } catch {
+      alert("Error al cargar datos para el despacho.");
+    }
+  };
+
+  const toggleSocioDespacho = (id) => {
+    if (selectedSociosDespachoIds.includes(id)) {
+      setSelectedSociosDespachoIds(selectedSociosDespachoIds.filter(sId => sId !== id));
+    } else {
+      setSelectedSociosDespachoIds([...selectedSociosDespachoIds, id]);
+    }
+  };
+
+  const handleDespachar = async () => {
+    setEnviandoRutinas(true);
+    try {
+      const payload = selectedSociosDespachoIds.length > 0 ? { socios_ids: selectedSociosDespachoIds } : {};
+      const res = await api.post('/rutinas/despachar', payload);
+      alert(`Rutinas enviadas exitosamente.\nEnviados: ${res.data.enviados}\nErrores: ${res.data.errores}`);
+      setShowDespachoModal(false);
+    } catch (err) {
+      alert('Error al enviar rutinas por correo.');
+    } finally {
+      setEnviandoRutinas(false);
+    }
+  };
+
   const toggleRutinaSelection = (id) => {
     if (selectedRutinasIds.includes(id)) {
       setSelectedRutinasIds(selectedRutinasIds.filter((r) => r !== id));
@@ -189,17 +232,12 @@ export default function Rutinas() {
     setForm({ ...form, ejercicios: newEjercicios });
   };
 
-  const estadoBadge = (e) => {
-    if (!e) return null;
-    const map = { activa: 'badge-success', completada: 'badge-info', cancelada: 'badge-danger' };
-    return <span className={map[e] || 'badge-info'}>{e}</span>;
-  };
+
 
   const renderRoutineCard = (r, isPlantilla) => (
     <div key={r.id} className="card hover:border-primary-500/30 transition-colors flex flex-col">
       <div className="flex justify-between items-start mb-3">
         <h3 className="font-semibold text-gray-100 text-lg">{r.nombre}</h3>
-        {!isPlantilla && estadoBadge(r.estado)}
       </div>
       {r.descripcion && <p className="text-gray-400 text-sm mb-3 line-clamp-2">{r.descripcion}</p>}
       <div className="mt-auto pt-4 flex gap-3 flex-wrap">
@@ -264,48 +302,53 @@ export default function Rutinas() {
 
           {activeTab === 'asignaciones' && (
             <div className="animate-fade-in">
-              <div className="mb-6 max-w-md relative">
-                <label className="label">Buscar y Seleccionar Socio</label>
-                <div className="flex gap-2">
-                  <input 
-                    type="text"
-                    className="input-field w-full"
-                    placeholder="Escribí nombre, apellido, DNI o email..."
-                    value={socioSearch}
-                    onChange={(e) => {
-                      setSocioSearch(e.target.value);
-                      if (selectedSocio) setSelectedSocio('');
-                    }}
-                    onFocus={() => setInputFocused(true)}
-                    onBlur={() => setTimeout(() => setInputFocused(false), 200)}
-                  />
-                  {selectedSocio && (
-                    <button onClick={() => { setSelectedSocio(''); setSocioSearch(''); setRutinas([]); }} className="text-red-400 hover:bg-red-500/10 px-3 rounded border border-red-500/20 text-sm whitespace-nowrap">
-                      Limpiar
-                    </button>
-                  )}
-                </div>
-                
-                {(socioSearch || inputFocused) && !selectedSocio && (
-                  <div className="absolute z-10 w-full bg-surface-800 border border-gray-700 mt-1 rounded-lg shadow-xl max-h-60 overflow-y-auto">
-                    {filteredSocios.slice(0, 50).map(s => (
-                      <div 
-                        key={s.id} 
-                        className="p-3 hover:bg-surface-700 cursor-pointer border-b border-gray-700/50 last:border-0"
-                        onClick={() => {
-                          setSelectedSocio(s.id);
-                          setSocioSearch(`${s.nombre} ${s.apellido} (DNI: ${s.dni})`);
-                        }}
-                      >
-                        <div className="font-medium text-gray-200">{s.nombre} {s.apellido}</div>
-                        <div className="text-xs text-gray-500">DNI: {s.dni} • {s.email}</div>
-                      </div>
-                    ))}
-                    {filteredSocios.length === 0 && (
-                      <div className="p-3 text-sm text-gray-500 text-center">No se encontraron socios con ese texto.</div>
+              <div className="flex justify-between items-start mb-6">
+                <div className="w-full max-w-md relative">
+                  <label className="label">Buscar y Seleccionar Socio</label>
+                  <div className="flex gap-2">
+                    <input 
+                      type="text"
+                      className="input-field w-full"
+                      placeholder="Escribí nombre, apellido, DNI o email..."
+                      value={socioSearch}
+                      onChange={(e) => {
+                        setSocioSearch(e.target.value);
+                        if (selectedSocio) setSelectedSocio('');
+                      }}
+                      onFocus={() => setInputFocused(true)}
+                      onBlur={() => setTimeout(() => setInputFocused(false), 200)}
+                    />
+                    {selectedSocio && (
+                      <button onClick={() => { setSelectedSocio(''); setSocioSearch(''); setRutinas([]); }} className="text-red-400 hover:bg-red-500/10 px-3 rounded border border-red-500/20 text-sm whitespace-nowrap">
+                        Limpiar
+                      </button>
                     )}
                   </div>
-                )}
+                  
+                  {(socioSearch || inputFocused) && !selectedSocio && (
+                    <div className="absolute z-10 w-full bg-surface-800 border border-gray-700 mt-1 rounded-lg shadow-xl max-h-60 overflow-y-auto">
+                      {filteredSocios.slice(0, 50).map(s => (
+                        <div 
+                          key={s.id} 
+                          className="p-3 hover:bg-surface-700 cursor-pointer border-b border-gray-700/50 last:border-0"
+                          onClick={() => {
+                            setSelectedSocio(s.id);
+                            setSocioSearch(`${s.nombre} ${s.apellido} (DNI: ${s.dni})`);
+                          }}
+                        >
+                          <div className="font-medium text-gray-200">{s.nombre} {s.apellido}</div>
+                          <div className="text-xs text-gray-500">DNI: {s.dni} • {s.email}</div>
+                        </div>
+                      ))}
+                      {filteredSocios.length === 0 && (
+                        <div className="p-3 text-sm text-gray-500 text-center">No se encontraron socios con ese texto.</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <button onClick={openDespachoModal} className="btn-secondary text-sm ml-4 self-end">
+                  Enviar Rutinas por Correo
+                </button>
               </div>
 
               {!selectedSocio ? (
@@ -359,18 +402,7 @@ export default function Rutinas() {
                 <label className="label">Descripción</label>
                 <textarea className="input-field" rows="2" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} />
               </div>
-              {(!editing || editing.socio_id) && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="label">Fecha Inicio (Opcional)</label>
-                    <input type="date" className="input-field" value={form.fecha_inicio} onChange={(e) => setForm({ ...form, fecha_inicio: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className="label">Fecha Fin (Opcional)</label>
-                    <input type="date" className="input-field" value={form.fecha_fin} onChange={(e) => setForm({ ...form, fecha_fin: e.target.value })} />
-                  </div>
-                </div>
-              )}
+
               
               <div className="pt-2">
                 <div className="flex justify-between items-center mb-3">
@@ -429,17 +461,11 @@ export default function Rutinas() {
           <div className="card w-full max-w-2xl p-6 animate-fade-in max-h-[90vh] overflow-y-auto flex flex-col">
             <div className="flex justify-between items-start mb-4">
               <h2 className="text-2xl font-bold text-gray-100">{viewing.nombre}</h2>
-              {viewing.socio_id && estadoBadge(viewing.estado)}
               {!viewing.socio_id && <span className="badge-info">Plantilla</span>}
             </div>
             {viewing.descripcion && <p className="text-gray-300 text-base mb-6">{viewing.descripcion}</p>}
             
-            {viewing.socio_id && (viewing.fecha_inicio || viewing.fecha_fin) && (
-              <div className="flex gap-6 text-sm text-gray-400 mb-6 bg-surface-900/50 p-4 rounded-lg border border-gray-700/50">
-                {viewing.fecha_inicio && <span><strong className="text-gray-300 inline-flex items-center gap-1"><CalendarDays className="w-4 h-4"/> Inicio:</strong> {viewing.fecha_inicio}</span>}
-                {viewing.fecha_fin && <span><strong className="text-gray-300 inline-flex items-center gap-1"><Flag className="w-4 h-4"/> Fin:</strong> {viewing.fecha_fin}</span>}
-              </div>
-            )}
+
 
             <div className="mb-6 flex-grow">
               <h4 className="text-sm font-semibold text-gray-400 mb-3 uppercase tracking-wider">Contenido / Ejercicios</h4>
@@ -537,6 +563,117 @@ export default function Rutinas() {
                 <button onClick={() => setShowAssignModal(false)} className="btn-secondary">Cancelar</button>
                 <button onClick={handleAssign} disabled={selectedRutinasIds.length === 0} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
                   Confirmar Asignación
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Despacho Modal */}
+      {showDespachoModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
+          <div className="card w-full max-w-5xl p-6 animate-fade-in max-h-[90vh] flex flex-col">
+            <h2 className="text-xl font-bold text-gray-100 mb-2">Enviar Rutinas por Correo</h2>
+            <p className="text-gray-400 text-sm mb-4">Seleccioná a qué socios querés enviarles sus rutinas. Si no seleccionás ninguno, se enviará a TODOS los socios activos elegibles.</p>
+            
+            <div className="flex justify-between items-center mb-3">
+              <div className="flex gap-2 w-2/3">
+                <input 
+                  type="text" 
+                  placeholder="Buscar por nombre, email o DNI..." 
+                  className="input-field w-2/3"
+                  value={modalSearch}
+                  onChange={(e) => setModalSearch(e.target.value)}
+                />
+                <select 
+                  className="input-field w-1/3"
+                  value={modalSucursalFilter}
+                  onChange={(e) => setModalSucursalFilter(e.target.value)}
+                >
+                  <option value="">Todas las sucursales</option>
+                  {sucursalesDisponibles.map(suc => (
+                    <option key={suc.id} value={suc.id}>{suc.nombre}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex gap-3">
+                <button 
+                  onClick={() => setSelectedSociosDespachoIds(sociosParaDespacho.map(s => s.id))}
+                  className="text-sm text-primary-400 hover:text-primary-300"
+                >
+                  Seleccionar Todos
+                </button>
+                <button 
+                  onClick={() => setSelectedSociosDespachoIds([])}
+                  className="text-sm text-gray-400 hover:text-gray-300"
+                >
+                  Limpiar Selección
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-surface-900 border border-gray-700 rounded-lg p-4 overflow-y-auto flex-grow max-h-[500px] mb-4">
+              {sociosParaDespacho.length === 0 ? (
+                <p className="text-center text-gray-500 py-4">No hay socios activos disponibles.</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {sociosParaDespacho
+                    .filter(s => {
+                      let matchSearch = true;
+                      if (modalSearch) {
+                        const term = modalSearch.toLowerCase();
+                        const full = `${s.nombre || ''} ${s.apellido || ''} ${s.email || ''} ${s.dni || ''}`.toLowerCase();
+                        matchSearch = full.includes(term);
+                      }
+                      let matchSucursal = true;
+                      if (modalSucursalFilter) {
+                        matchSucursal = s.sucursal_id === Number(modalSucursalFilter);
+                      }
+                      return matchSearch && matchSucursal;
+                    })
+                    .map(s => (
+                    <label key={s.id} className="flex items-center gap-3 p-3 rounded hover:bg-surface-700 cursor-pointer transition-colors border border-gray-700/50">
+                      <input 
+                        type="checkbox" 
+                        className="w-4 h-4 rounded border-gray-600 text-primary-500 focus:ring-primary-500 bg-surface-800"
+                        checked={selectedSociosDespachoIds.includes(s.id)}
+                        onChange={() => toggleSocioDespacho(s.id)}
+                      />
+                      <div className="flex flex-col truncate">
+                        <span className="text-gray-200 font-medium truncate">{s.nombre} {s.apellido}</span>
+                        <span className="text-gray-500 text-xs truncate">{s.email}</span>
+                      </div>
+                    </label>
+                  ))}
+                  {sociosParaDespacho.filter(s => {
+                      let matchSearch = true;
+                      if (modalSearch) {
+                        const term = modalSearch.toLowerCase();
+                        const full = `${s.nombre || ''} ${s.apellido || ''} ${s.email || ''} ${s.dni || ''}`.toLowerCase();
+                        matchSearch = full.includes(term);
+                      }
+                      let matchSucursal = true;
+                      if (modalSucursalFilter) {
+                        matchSucursal = s.sucursal_id === Number(modalSucursalFilter);
+                      }
+                      return matchSearch && matchSucursal;
+                    }).length === 0 && (
+                      <p className="text-center text-gray-500 py-4 col-span-full">No se encontraron socios que coincidan con los filtros.</p>
+                  )}
+                </div>
+              )}
+            </div>
+            
+            <div className="flex justify-between items-center pt-2 border-t border-gray-700/50 mt-2">
+              <span className="text-sm text-gray-400">
+                {selectedSociosDespachoIds.length === 0 ? 'Se enviará a TODOS los elegibles' : `${selectedSociosDespachoIds.length} socio(s) seleccionado(s)`}
+              </span>
+              <div className="flex gap-3">
+                <button onClick={() => setShowDespachoModal(false)} className="btn-secondary">Cancelar</button>
+                <button onClick={handleDespachar} disabled={enviandoRutinas} className="btn-primary flex items-center gap-2">
+                  {enviandoRutinas && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
+                  Confirmar Envío
                 </button>
               </div>
             </div>

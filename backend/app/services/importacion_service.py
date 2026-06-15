@@ -430,8 +430,7 @@ def _procesar_rutina(row, db: Session, report: dict, row_num: int):
     if exist_rutina:
         if entrenador_id is not None: exist_rutina.entrenador_id = entrenador_id
         if _clean_value(row.get("descripcion")): exist_rutina.descripcion = str(_clean_value(row.get("descripcion")))
-        if _parse_date(row.get("fecha_inicio")): exist_rutina.fecha_inicio = _parse_date(row.get("fecha_inicio"))
-        if _parse_date(row.get("fecha_fin")): exist_rutina.fecha_fin = _parse_date(row.get("fecha_fin"))
+
         if _clean_value(row.get("estado")): exist_rutina.estado = str(_clean_value(row.get("estado")))
         if _clean_value(row.get("contenido")): exist_rutina.contenido = str(_clean_value(row.get("contenido")))
         db.flush()
@@ -443,8 +442,7 @@ def _procesar_rutina(row, db: Session, report: dict, row_num: int):
         entrenador_id=entrenador_id,
         nombre=str(nombre),
         descripcion=str(_clean_value(row.get("descripcion"))) if _clean_value(row.get("descripcion")) else None,
-        fecha_inicio=_parse_date(row.get("fecha_inicio")),
-        fecha_fin=_parse_date(row.get("fecha_fin")),
+
         estado=str(_clean_value(row.get("estado"))) if _clean_value(row.get("estado")) else None,
         contenido=str(_clean_value(row.get("contenido"))) if _clean_value(row.get("contenido")) else None
     )

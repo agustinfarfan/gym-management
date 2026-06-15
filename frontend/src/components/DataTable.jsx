@@ -28,6 +28,11 @@ export default function DataTable({ columns = [], data = [], actions, loading, e
 
   return (
     <div className="card overflow-hidden p-0">
+      <div className="bg-surface-800/30 px-5 py-3 border-b border-gray-700/50 flex justify-end items-center">
+        <span className="text-sm text-gray-400">
+          Mostrando <strong className="text-gray-200">{data.length}</strong> resultado{data.length !== 1 ? 's' : ''}
+        </span>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead>

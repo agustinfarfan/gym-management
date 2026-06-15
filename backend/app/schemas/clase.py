@@ -8,6 +8,9 @@ class ClaseBase(BaseModel):
     especialidad: str
     profesor_id: int
     cupo_maximo: int
+    dias: Optional[str] = None
+    horarios: Optional[str] = None
+    sucursal_id: Optional[int] = None
 
 
 class ClaseCreate(ClaseBase):
@@ -18,6 +21,9 @@ class ClaseUpdate(BaseModel):
     especialidad: Optional[str] = None
     profesor_id: Optional[int] = None
     cupo_maximo: Optional[int] = None
+    dias: Optional[str] = None
+    horarios: Optional[str] = None
+    sucursal_id: Optional[int] = None
 
 
 class ClaseResponse(ClaseBase):
@@ -27,6 +33,9 @@ class ClaseResponse(ClaseBase):
     
     # Campo calculado para saber cuántos inscriptos hay
     inscriptos_count: Optional[int] = 0
+    
+    # Campo calculado para la sucursal
+    sucursal_nombre: Optional[str] = None
     
     # Profesor titular
     profesor: Optional[AdminResponse] = None
