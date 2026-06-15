@@ -61,18 +61,18 @@ const Migracion = () => {
   return (
     <div className="p-6 max-w-4xl mx-auto">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-800 dark:text-white">Migración de Datos</h1>
+        <h1 className="text-3xl font-bold text-surface-900 dark:text-surface-50">Migración de Datos</h1>
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 mb-8">
-        <p className="text-gray-600 dark:text-gray-300 mb-6">
+      <div className="bg-white dark:bg-surface-800 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700 p-6 mb-8">
+        <p className="text-surface-700 dark:text-surface-200 mb-6">
           Sube un archivo Excel (.xls, .xlsx) o CSV para importar Socios, Entrenadores, Rutinas o Pagos de forma masiva.
           El sistema intentará mapear automáticamente las columnas o las hojas según los formatos soportados.
         </p>
 
         <form onSubmit={handleSubmit}>
           <div 
-            className="border-2 border-dashed border-indigo-300 dark:border-indigo-500/50 rounded-xl p-10 text-center hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors cursor-pointer"
+            className="border-2 border-dashed border-primary-300 dark:border-primary-500/50 rounded-xl p-10 text-center hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors cursor-pointer"
             onDragOver={handleDragOver}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
@@ -85,17 +85,17 @@ const Migracion = () => {
               onChange={handleFileChange}
             />
             
-            <svg className="w-12 h-12 mx-auto text-indigo-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+            <svg className="w-12 h-12 mx-auto text-primary-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
             
             {file ? (
               <div>
-                <p className="text-lg font-medium text-gray-700 dark:text-gray-200">{file.name}</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{(file.size / 1024).toFixed(2)} KB</p>
+                <p className="text-lg font-medium text-surface-800 dark:text-surface-200">{file.name}</p>
+                <p className="text-sm text-surface-700 dark:text-surface-200 mt-1">{(file.size / 1024).toFixed(2)} KB</p>
               </div>
             ) : (
               <div>
-                <p className="text-lg font-medium text-gray-700 dark:text-gray-200">Arrastra y suelta tu archivo aquí</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">o haz clic para seleccionar</p>
+                <p className="text-lg font-medium text-surface-800 dark:text-surface-200">Arrastra y suelta tu archivo aquí</p>
+                <p className="text-sm text-surface-700 dark:text-surface-200 mt-1">o haz clic para seleccionar</p>
               </div>
             )}
           </div>
@@ -104,11 +104,11 @@ const Migracion = () => {
             <button
               type="submit"
               disabled={!file || loading}
-              className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg shadow-sm transition-colors disabled:opacity-50 flex items-center"
+              className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-surface-900 font-bold rounded-lg shadow-sm transition-colors disabled:opacity-50 flex items-center"
             >
               {loading ? (
                 <>
-                  <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                  <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-surface-900" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                   Procesando...
                 </>
               ) : (
@@ -143,21 +143,21 @@ const Migracion = () => {
           </div>
           
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-100 dark:border-gray-700 text-center">
-              <p className="text-3xl font-bold text-indigo-600 dark:text-indigo-400">{result.reporte.socios_insertados}</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Socios</p>
+            <div className="bg-white dark:bg-surface-800 p-4 rounded-lg border border-surface-200 dark:border-surface-700 text-center">
+              <p className="text-3xl font-bold text-primary-600 dark:text-primary-400">{result.reporte.socios_insertados}</p>
+              <p className="text-sm text-surface-700 dark:text-surface-200">Socios</p>
             </div>
-            <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-100 dark:border-gray-700 text-center">
-              <p className="text-3xl font-bold text-indigo-600 dark:text-indigo-400">{result.reporte.entrenadores_insertados}</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Entrenadores</p>
+            <div className="bg-white dark:bg-surface-800 p-4 rounded-lg border border-surface-200 dark:border-surface-700 text-center">
+              <p className="text-3xl font-bold text-primary-600 dark:text-primary-400">{result.reporte.entrenadores_insertados}</p>
+              <p className="text-sm text-surface-700 dark:text-surface-200">Entrenadores</p>
             </div>
-            <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-100 dark:border-gray-700 text-center">
-              <p className="text-3xl font-bold text-indigo-600 dark:text-indigo-400">{result.reporte.rutinas_insertadas}</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Rutinas</p>
+            <div className="bg-white dark:bg-surface-800 p-4 rounded-lg border border-surface-200 dark:border-surface-700 text-center">
+              <p className="text-3xl font-bold text-primary-600 dark:text-primary-400">{result.reporte.rutinas_insertadas}</p>
+              <p className="text-sm text-surface-700 dark:text-surface-200">Rutinas</p>
             </div>
-            <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-100 dark:border-gray-700 text-center">
-              <p className="text-3xl font-bold text-indigo-600 dark:text-indigo-400">{result.reporte.pagos_insertados}</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Pagos</p>
+            <div className="bg-white dark:bg-surface-800 p-4 rounded-lg border border-surface-200 dark:border-surface-700 text-center">
+              <p className="text-3xl font-bold text-primary-600 dark:text-primary-400">{result.reporte.pagos_insertados}</p>
+              <p className="text-sm text-surface-700 dark:text-surface-200">Pagos</p>
             </div>
           </div>
 
