@@ -6,7 +6,7 @@ import os
 
 from app.config import get_settings
 from app.database import init_db
-from app.routers import socios, pagos, admin, rutinas, auth, qr, planes, sucursales, clases
+from app.routers import socios, pagos, admin, rutinas, auth, qr, planes, sucursales, clases, dashboard
 from app.tasks.scheduler import start_scheduler
 
 settings = get_settings()
@@ -59,6 +59,7 @@ app.include_router(planes.router,  prefix="/planes",  tags=["Planes"])
 app.include_router(sucursales.router, prefix="/sucursales", tags=["Sucursales"])
 app.include_router(clases.router, prefix="/clases", tags=["Clases"])
 app.include_router(importacion.router, prefix="/api", tags=["Importación"])
+app.include_router(dashboard.router, prefix="/api/dashboard", tags=["Dashboard"])
 
 # Montar carpeta uploads como archivos estáticos
 uploads_path = os.path.join(os.path.dirname(__file__), "..", "uploads")

@@ -25,6 +25,8 @@ export default function Pagos() {
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [showObsModal, setShowObsModal] = useState(null); // pago object or null
   
+  const [socioSearch, setSocioSearch] = useState('');
+  const [showSocioDropdown, setShowSocioDropdown] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [planForm, setPlanForm] = useState(emptyPlanForm);
   const [filtroEstado, setFiltroEstado] = useState('');
@@ -145,6 +147,10 @@ export default function Pagos() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!form.socio_id) {
+      alert('Por favor, busque y seleccione un socio de la lista.');
+      return;
+    }
     const payload = { ...form, socio_id: Number(form.socio_id), monto: Number(form.monto) };
     if (!payload.fecha_vencimiento) delete payload.fecha_vencimiento;
     if (!payload.observaciones) delete payload.observaciones;
@@ -154,6 +160,7 @@ export default function Pagos() {
       setForm(emptyForm);
       setSocioInfo(null);
       setFechaVencLocked(false);
+      setSocioSearch('');
       if (activeTab === 'registro_pagos') fetchPagos();
       fetchEstadoCuotas();
       fetchCuotasPendientes();
@@ -174,6 +181,7 @@ export default function Pagos() {
     setSocioInfo(cuotaInfo || null);
     // Cuota pendiente → bloquear fecha de vencimiento
     setFechaVencLocked(true);
+    setSocioSearch(`${cuota.socio_nombre} — DNI ${cuota.socio_dni}`);
     setShowModal(true);
   };
 
@@ -236,6 +244,10 @@ export default function Pagos() {
       return new Date(a.fecha_vencimiento_actual.includes('T') ? a.fecha_vencimiento_actual : a.fecha_vencimiento_actual + 'T00:00:00') - new Date(b.fecha_vencimiento_actual.includes('T') ? b.fecha_vencimiento_actual : b.fecha_vencimiento_actual + 'T00:00:00');
     });
 
+  const filteredSocios = socios.filter(s => 
+    `${s.nombre} ${s.apellido} ${s.dni}`.toLowerCase().includes(socioSearch.toLowerCase())
+  );
+
   // Helper para color de barra de progreso
   const getProgressColor = (pct) => {
     if (pct >= 100) return 'from-emerald-500 to-emerald-400';
@@ -252,7 +264,7 @@ export default function Pagos() {
             <p className="text-gray-500 mt-1">Cuotas, seguimiento de vencimientos y planes del gimnasio</p>
           </div>
           {activeTab === 'registro_pagos' && (
-            <button onClick={() => { setForm(emptyForm); setSocioInfo(null); setShowModal(true); }} className="btn-primary">+ Nuevo Pago</button>
+            <button onClick={() => { setForm(emptyForm); setSocioInfo(null); setSocioSearch(''); setShowModal(true); }} className="btn-primary">+ Nuevo Pago</button>
           )}
           {activeTab === 'planes' && (
             <button onClick={() => { setPlanForm(emptyPlanForm); setShowPlanModal(true); }} className="btn-primary">+ Nuevo Plan</button>
@@ -586,15 +598,48 @@ export default function Pagos() {
       {/* Modal Nuevo Pago */}
       {showModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
-          <div className="card w-full max-w-lg p-5 animate-fade-in max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-semibold text-gray-100 mb-4">Registrar Pago</h2>
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <label className="label">Socio</label>
-                <select className="input-field" value={form.socio_id} onChange={(e) => handleSocioSelection(e.target.value)} required>
-                  <option value="">Seleccionar socio...</option>
-                  {socios.map((s) => <option key={s.id} value={s.id}>{s.nombre} {s.apellido} — DNI {s.dni}</option>)}
-                </select>
+          <div className="card w-full max-w-2xl p-6 animate-fade-in max-h-[90vh] overflow-y-auto">
+            <h2 className="text-2xl font-semibold text-gray-100 mb-6">Registrar Pago</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 relative">
+                <div>
+                  <label className="label">Buscar y Seleccionar Socio</label>
+                  <input 
+                    type="text" 
+                    className="input-field w-full" 
+                    placeholder="Escriba nombre, apellido o DNI para buscar..."
+                    value={socioSearch}
+                    onChange={(e) => {
+                      setSocioSearch(e.target.value);
+                      if (!showSocioDropdown) setShowSocioDropdown(true);
+                      if (e.target.value === '') {
+                        handleSocioSelection('');
+                      }
+                    }}
+                    onFocus={() => setShowSocioDropdown(true)}
+                    onBlur={() => setTimeout(() => setShowSocioDropdown(false), 200)}
+                  />
+                  {showSocioDropdown && (
+                    <div className="absolute z-[110] w-full mt-1 bg-surface-800 border border-gray-700/50 rounded-lg shadow-xl max-h-60 overflow-y-auto">
+                      {filteredSocios.length > 0 ? filteredSocios.map(s => (
+                        <div 
+                          key={s.id} 
+                          className={`px-4 py-2.5 hover:bg-surface-700 cursor-pointer transition-colors flex justify-between items-center ${form.socio_id == s.id ? 'bg-primary-500/10 border-l-2 border-primary-500' : ''}`}
+                          onClick={() => {
+                            handleSocioSelection(s.id);
+                            setSocioSearch(`${s.nombre} ${s.apellido} — DNI ${s.dni}`);
+                            setShowSocioDropdown(false);
+                          }}
+                        >
+                          <span className="text-gray-200 font-medium">{s.nombre} {s.apellido}</span>
+                          <span className="text-gray-500 text-xs">DNI: {s.dni}</span>
+                        </div>
+                      )) : (
+                        <div className="px-4 py-3 text-sm text-gray-500 text-center">No se encontraron socios</div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Info del socio seleccionado */}
@@ -657,8 +702,8 @@ export default function Pagos() {
                 <label className="label">Observaciones</label>
                 <textarea className="input-field" rows="2" placeholder="Opcional — notas sobre este pago..." value={form.observaciones} onChange={(e) => setForm({ ...form, observaciones: e.target.value })} />
               </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => { setShowModal(false); setSocioInfo(null); setFechaVencLocked(false); }} className="btn-secondary">Cancelar</button>
+              <div className="flex justify-end gap-3 pt-4">
+                <button type="button" onClick={() => { setShowModal(false); setSocioInfo(null); setFechaVencLocked(false); setSocioSearch(''); }} className="btn-secondary">Cancelar</button>
                 <button type="submit" className="btn-primary">Registrar Pago</button>
               </div>
             </form>
