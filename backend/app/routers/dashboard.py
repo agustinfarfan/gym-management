@@ -159,58 +159,68 @@ def get_charts(
             "count": estado_dict.get(state, 0)
         })
 
-    # 2. Facturación Evolución (Últimos 12 meses) y Socios (Activos vs Nuevos)
+    # 2. Facturación Evolución y Socios (Activos vs Nuevos)
     hoy = date.today()
+    if periodo == "mensual":
+        fecha_inicio = hoy - timedelta(days=30)
+        agrupacion = "dia"
+    elif periodo == "bimestral":
+        fecha_inicio = hoy - timedelta(days=60)
+        agrupacion = "dia"
+    elif periodo == "trimestral":
+        fecha_inicio = (hoy - timedelta(days=90)).replace(day=1)
+        agrupacion = "mes"
+    elif periodo == "semestral":
+        fecha_inicio = (hoy - timedelta(days=180)).replace(day=1)
+        agrupacion = "mes"
+    else: # anual o por defecto
+        fecha_inicio = (hoy - timedelta(days=365)).replace(day=1)
+        agrupacion = "mes"
 
-    hace_12_meses = (hoy.replace(day=1) - timedelta(days=1)).replace(day=1) - timedelta(days=330)
-    hace_12_meses = hace_12_meses.replace(day=1)
-
-    pagos = pagos_query.filter(Pago.fecha_pago >= hace_12_meses, Pago.estado == "confirmado").all()
+    pagos = pagos_query.filter(Pago.fecha_pago >= fecha_inicio, Pago.estado == "confirmado").all()
+    socios = socios_query.filter(Socio.fecha_inicio >= fecha_inicio).all()
     
-    # Socios nuevos históricos (por fecha_inicio)
-    socios = socios_query.filter(Socio.fecha_inicio >= hace_12_meses).all()
-    
-    # Diccionarios de agregación por mes
-    facturacion_por_mes = {}
-    nuevos_por_mes = {}
+    facturacion_por_grupo = {}
+    nuevos_por_grupo = {}
     
     for p in pagos:
         if not p.fecha_pago: continue
         f = datetime.strptime(p.fecha_pago[:10], "%Y-%m-%d").date() if isinstance(p.fecha_pago, str) else p.fecha_pago
-        mk = f.strftime("%Y-%m")
-        facturacion_por_mes[mk] = facturacion_por_mes.get(mk, 0) + float(p.monto)
+        mk = f.strftime("%d/%m") if agrupacion == "dia" else f.strftime("%Y-%m")
+        facturacion_por_grupo[mk] = facturacion_por_grupo.get(mk, 0) + float(p.monto)
         
     for s in socios:
         if not s.fecha_inicio: continue
         f = datetime.strptime(str(s.fecha_inicio)[:10], "%Y-%m-%d").date() if isinstance(s.fecha_inicio, str) else (s.fecha_inicio.date() if hasattr(s.fecha_inicio, 'date') else s.fecha_inicio)
-        mk = f.strftime("%Y-%m")
-        nuevos_por_mes[mk] = nuevos_por_mes.get(mk, 0) + 1
+        mk = f.strftime("%d/%m") if agrupacion == "dia" else f.strftime("%Y-%m")
+        nuevos_por_grupo[mk] = nuevos_por_grupo.get(mk, 0) + 1
 
-    # Generar array de los últimos 12 meses ordenados
-    meses_str = []
-    curr = hace_12_meses
-    for _ in range(13):
-        if curr > hoy: break
-        meses_str.append(curr.strftime("%Y-%m"))
-        # Avanzar al siguiente mes
-        curr = (curr + timedelta(days=32)).replace(day=1)
-        
+    claves_str = []
+    curr = fecha_inicio
+    if agrupacion == "dia":
+        while curr <= hoy:
+            claves_str.append(curr.strftime("%d/%m"))
+            curr += timedelta(days=1)
+    else:
+        curr = curr.replace(day=1)
+        while curr <= hoy:
+            claves_str.append(curr.strftime("%Y-%m"))
+            curr = (curr + timedelta(days=32)).replace(day=1)
+            
     socios_evolucion = []
     facturacion_evolucion = []
     
-    # Simulamos "Socios Activos" acumulativos (sumando nuevos cada mes + base inicial falsa para MVP o contando total hasta esa fecha)
-    # Como es un prototipo, aproximaremos acumulando los nuevos para dar el gráfico visual de PowerBI.
-    base_activos = socios_query.filter(Socio.fecha_inicio < hace_12_meses).count()
+    base_activos = socios_query.filter(Socio.fecha_inicio < fecha_inicio).count()
     acumulado_activos = base_activos
 
-    for m in meses_str:
-        fact = facturacion_por_mes.get(m, 0)
-        nuevos = nuevos_por_mes.get(m, 0)
+    for m in claves_str:
+        fact = facturacion_por_grupo.get(m, 0)
+        nuevos = nuevos_por_grupo.get(m, 0)
         acumulado_activos += nuevos
         
         facturacion_evolucion.append({
             "mes": m,
-            "total": fact / 1000000 # Formato en millones para PowerBI ej "0,13 mill"
+            "total": fact / 1000000
         })
         
         socios_evolucion.append({

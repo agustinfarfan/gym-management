@@ -34,7 +34,6 @@ def generate_sample_data():
             "fecha_inicio": (datetime.now() - timedelta(days=random.randint(10, 300))).strftime("%Y-%m-%d"),
             "plan_de_cuota": random.choice(planes),
             "sucursal": random.choice(sucursales),
-            "profesor_de_cabecera": random.choice(entrenadores_emails),
             "estado": estado,
             "estado_cuenta": estado_cuenta
         })
@@ -87,7 +86,6 @@ def generate_sample_data():
             "entrenador_email": random.choice(entrenadores_emails),
             "fecha_inicio": datetime.now().strftime("%Y-%m-%d"),
             "fecha_fin": (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d"),
-            "estado": "activa",
             "contenido": json.dumps(ejercicios)
         })
         
