@@ -23,9 +23,10 @@ export default function EstadoCuotaChart({ data }) {
   };
 
   return (
-    <div className="h-64 w-full bg-surface-800 p-4 rounded-lg border border-gray-700/50">
+    <div className="h-full min-h-[300px] w-full bg-surface-800 p-4 rounded-lg border border-gray-700/50 flex flex-col">
       <h3 className="text-sm font-bold text-gray-300 mb-4 uppercase tracking-wider">Estado cuota de los socios</h3>
-      <ResponsiveContainer width="100%" height="80%">
+      <div className="flex-grow w-full h-full">
+        <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--surface-700))" vertical={false} />
           <XAxis 
@@ -54,6 +55,7 @@ export default function EstadoCuotaChart({ data }) {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
+      </div>
     </div>
   );
 }
