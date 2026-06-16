@@ -404,7 +404,8 @@ def test_despachar_qr_a_socios_solo_envia_a_miembros_de_esa_sucursal(db_session)
         "s1@test.com",
         "SocioS1 Test",
         unittest_mock_any := mock_mail.call_args[0][2],  # Comprobar la ruta absoluta
-        sucursal_nombre="Sucursal 1"
+        sucursal_nombre="Sucursal 1",
+        rutinas=[]
     )
 
     assert resultado["enviados"] == 1
