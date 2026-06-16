@@ -25,7 +25,7 @@ export default function Sidebar() {
       <div className="p-6 border-b border-gray-700/50">
         <h1 className="text-lg font-bold text-transparent flex items-center gap-2">
           <div
-            className="w-10 h-10 bg-indigo-400"
+            className="w-10 h-10 bg-primary-400"
             style={{
               WebkitMask: `url(${Logo}) no-repeat center / contain`,
               mask: `url(${Logo}) no-repeat center / contain`,

@@ -65,10 +65,10 @@ export default function Dashboard() {
   }, [selectedSucursal, selectedPeriodo]);
 
   const SimpleCard = ({ value, label, subtitle }) => (
-    <div className="bg-surface-800 border border-gray-700/50 p-4 rounded-lg flex flex-col justify-center items-center text-center">
+    <div className="bg-surface-800 border border-surface-700/50 p-4 rounded-lg flex flex-col justify-center items-center text-center">
       <div className="text-3xl font-bold text-primary-400 mb-1">{value}</div>
-      <div className="text-xs text-gray-300">{label}</div>
-      {subtitle && <div className="text-[10px] text-gray-500 mt-1">{subtitle}</div>}
+      <div className="text-xs text-surface-200">{label}</div>
+      {subtitle && <div className="text-[10px] text-surface-700 mt-1">{subtitle}</div>}
     </div>
   );
 

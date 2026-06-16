@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import api from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 
 export default function Configuracion() {
   const { user } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [form, setForm] = useState({
     nombre: '', apellido: '', email: '', telefono: '', dni: '', password: '', especialidades: ''
   });
@@ -171,6 +173,44 @@ export default function Configuracion() {
           </div>
         </form>
       </div>
+
+      <div className="card p-6 mt-8">
+        <h3 className="text-xl font-semibold text-gray-100 mb-6">Preferencias de Interfaz</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          <div 
+            onClick={() => setTheme('zinc')}
+            className={`border-2 rounded-xl p-4 cursor-pointer transition-all ${
+              theme === 'zinc' 
+                ? 'border-primary-500 bg-primary-500/10' 
+                : 'border-gray-700 hover:border-primary-500/50'
+            }`}
+          >
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-6 h-6 rounded-full bg-[#09090b] border border-gray-600"></div>
+              <h4 className="font-semibold text-gray-200">Minimalista (Zinc)</h4>
+            </div>
+            <p className="text-sm text-gray-500">Un modo oscuro ultra-limpio. Grises puros que hacen que el neón resalte al máximo.</p>
+          </div>
+
+          <div 
+            onClick={() => setTheme('tinted')}
+            className={`border-2 rounded-xl p-4 cursor-pointer transition-all ${
+              theme === 'tinted' 
+                ? 'border-primary-500 bg-primary-500/10' 
+                : 'border-gray-700 hover:border-primary-500/50'
+            }`}
+          >
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-6 h-6 rounded-full bg-[#151a0d] border border-[#3a4033]"></div>
+              <h4 className="font-semibold text-gray-200">Orgánico (Verdoso)</h4>
+            </div>
+            <p className="text-sm text-gray-500">Los fondos tienen un sutil toque cálido/verdoso que se funde perfectamente con el verde lima.</p>
+          </div>
+
+        </div>
+      </div>
+
     </div>
   );
 }
