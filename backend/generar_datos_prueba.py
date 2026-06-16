@@ -8,45 +8,23 @@ def generate_sample_data():
     # Nombres posibles para FKs
     planes = ["Plan Mensual", "Plan Premium", "Plan Anual"]
     sucursales = ["Sede Central"]
-    entrenadores_emails = [f"entrenador{i}@gimnasio.com" for i in range(1, 6)]
     
     nombres = ["Juan", "Maria", "Pedro", "Lucia", "Carlos", "Ana", "Miguel", "Sofia", "Diego", "Laura"]
     apellidos = ["Gomez", "Rodriguez", "Fernandez", "Lopez", "Martinez", "Gonzalez", "Perez", "Sanchez", "Romero", "Garcia"]
     
-    # 1. Socios (50 socios)
-    socios_data = []
-    estados = ["activo", "inactivo", "suspendido"]
-    estados_cuenta = ["Al Día", "Deudor", "Pago Incompleto"]
-    
-    for i in range(1, 51):
-        estado = random.choice(estados)
-        estado_cuenta = "Al Día" if estado == "activo" else random.choice(estados_cuenta)
-        nombre = random.choice(nombres)
-        apellido = random.choice(apellidos)
-        
-        socios_data.append({
-            "nombre": nombre,
-            "apellido": apellido,
-            "dni": f"300000{i:02d}",
-            "telefono": f"11223344{i:02d}",
-            "email": f"socio_test_{i}@ejemplo.com",
-            "fecha_nacimiento": (datetime.now() - timedelta(days=365 * random.randint(18, 50))).strftime("%Y-%m-%d"),
-            "fecha_inicio": (datetime.now() - timedelta(days=random.randint(10, 300))).strftime("%Y-%m-%d"),
-            "plan_de_cuota": random.choice(planes),
-            "sucursal": random.choice(sucursales),
-            "estado": estado,
-            "estado_cuenta": estado_cuenta
-        })
-        
-    df_socios = pd.DataFrame(socios_data)
-    
     # 2. Entrenadores (5 entrenadores)
     entrenadores_data = []
+    entrenadores_emails = []
     for i in range(1, 6):
+        nombre = random.choice(nombres)
+        apellido = random.choice(apellidos)
+        email = f"{nombre.lower()}.{apellido.lower()}{i}@gimnasio.com"
+        entrenadores_emails.append(email)
+        
         entrenadores_data.append({
-            "nombre": random.choice(nombres),
-            "apellido": random.choice(apellidos),
-            "email": entrenadores_emails[i-1],
+            "nombre": nombre,
+            "apellido": apellido,
+            "email": email,
             "password": "password123",
             "dni": f"200000{i:02d}",
             "telefono": f"11556677{i:02d}",
@@ -57,6 +35,34 @@ def generate_sample_data():
         })
         
     df_entrenadores = pd.DataFrame(entrenadores_data)
+
+    # 1. Socios (50 socios)
+    socios_data = []
+    estados = ["activo", "inactivo", "suspendido"]
+    estados_cuenta = ["Al Día", "Deudor", "Pago Incompleto"]
+    
+    for i in range(1, 51):
+        estado = random.choice(estados)
+        estado_cuenta = "Al Día" if estado == "activo" else random.choice(estados_cuenta)
+        nombre = random.choice(nombres)
+        apellido = random.choice(apellidos)
+        email = f"{nombre.lower()}.{apellido.lower()}{i}@gmail.com"
+        
+        socios_data.append({
+            "nombre": nombre,
+            "apellido": apellido,
+            "dni": f"300000{i:02d}",
+            "telefono": f"11223344{i:02d}",
+            "email": email,
+            "fecha_nacimiento": (datetime.now() - timedelta(days=365 * random.randint(18, 50))).strftime("%Y-%m-%d"),
+            "fecha_inicio": (datetime.now() - timedelta(days=random.randint(10, 300))).strftime("%Y-%m-%d"),
+            "plan_de_cuota": random.choice(planes),
+            "sucursal": random.choice(sucursales),
+            "estado": estado,
+            "estado_cuenta": estado_cuenta
+        })
+        
+    df_socios = pd.DataFrame(socios_data)
     
     # 3. Pagos (Para los primeros 20 socios)
     pagos_data = []
@@ -71,7 +77,7 @@ def generate_sample_data():
         
     df_pagos = pd.DataFrame(pagos_data)
     
-    # 4. Rutinas (Plantillas) (Para los primeros 10 socios, asignados a los entrenadores)
+    # 4. Rutinas (Asignadas a los primeros 10 socios, gestionadas por los entrenadores)
     rutinas_data = []
     for i in range(1, 11):
         # Generar JSON con lista de ejercicios
@@ -80,9 +86,9 @@ def generate_sample_data():
             {"ejercicio": "Sentadilla", "series": "4", "repeticiones": "8-10", "descanso": "120s", "observaciones": "Bajar profundo"}
         ]
         rutinas_data.append({
-            "nombre": f"Plantilla Hipertrofia {i}",
-            "descripcion": "Plantilla de 4 días enfocada en fuerza e hipertrofia.",
-            "socio_dni": "",
+            "nombre": f"Rutina Personalizada {i}",
+            "descripcion": "Rutina de 4 días enfocada en fuerza e hipertrofia.",
+            "socio_dni": f"300000{i:02d}",
             "entrenador_email": random.choice(entrenadores_emails),
             "fecha_inicio": datetime.now().strftime("%Y-%m-%d"),
             "fecha_fin": (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d"),
@@ -92,7 +98,7 @@ def generate_sample_data():
     df_rutinas = pd.DataFrame(rutinas_data)
     
     # Escribir a Excel
-    filepath = os.path.join(os.getcwd(), "datos_migracion_prueba.xlsx")
+    filepath = os.path.join(os.getcwd(), "FormatoMigracionDatos.xlsx")
     with pd.ExcelWriter(filepath) as writer:
         df_socios.to_excel(writer, sheet_name="Socios", index=False)
         df_entrenadores.to_excel(writer, sheet_name="Entrenadores", index=False)
