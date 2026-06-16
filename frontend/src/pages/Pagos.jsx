@@ -41,6 +41,8 @@ export default function Pagos() {
   const [cuotasSearch, setCuotasSearch] = useState('');
   const [cuotasFiltroPlan, setCuotasFiltroPlan] = useState('');
   const [cuotasFiltroEstado, setCuotasFiltroEstado] = useState('');
+  const [cuotasFechaDesde, setCuotasFechaDesde] = useState('');
+  const [cuotasFechaHasta, setCuotasFechaHasta] = useState('');
   const [showCuotasFilters, setShowCuotasFilters] = useState(false);
 
   const fetchPagos = async () => {
@@ -254,7 +256,22 @@ export default function Pagos() {
     const matchesSearch = searchStr.includes(cuotasSearch.toLowerCase());
     const matchesPlan = cuotasFiltroPlan ? (c.plan_nombre === cuotasFiltroPlan || (c.plan_id && c.plan_id.toString() === cuotasFiltroPlan)) : true;
     const matchesEstado = cuotasFiltroEstado ? c.estado_cuota === cuotasFiltroEstado : true;
-    return matchesSearch && matchesPlan && matchesEstado;
+    
+    // Filter by dates
+    let matchesFechaDesde = true;
+    let matchesFechaHasta = true;
+    if (c.fecha_vencimiento_actual) {
+      const f_venc = c.fecha_vencimiento_actual.substring(0, 10);
+      if (cuotasFechaDesde) matchesFechaDesde = f_venc >= cuotasFechaDesde;
+      if (cuotasFechaHasta) matchesFechaHasta = f_venc <= cuotasFechaHasta;
+    } else {
+      if (cuotasFechaDesde || cuotasFechaHasta) {
+        matchesFechaDesde = false;
+        matchesFechaHasta = false;
+      }
+    }
+    
+    return matchesSearch && matchesPlan && matchesEstado && matchesFechaDesde && matchesFechaHasta;
   });
 
   const filteredSocios = socios.filter(s => 
@@ -362,11 +379,29 @@ export default function Pagos() {
                       <option value="en_deuda">En Deuda</option>
                     </select>
                   </div>
+                  <div>
+                    <label className="label text-xs">Vence Desde</label>
+                    <input
+                      type="date"
+                      className="input-field"
+                      value={cuotasFechaDesde}
+                      onChange={(e) => setCuotasFechaDesde(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="label text-xs">Vence Hasta</label>
+                    <input
+                      type="date"
+                      className="input-field"
+                      value={cuotasFechaHasta}
+                      onChange={(e) => setCuotasFechaHasta(e.target.value)}
+                    />
+                  </div>
 
-                  {(cuotasSearch || cuotasFiltroPlan || cuotasFiltroEstado) && (
-                    <div className="col-span-1 sm:col-span-2 md:col-span-3 flex justify-end items-end">
+                  {(cuotasSearch || cuotasFiltroPlan || cuotasFiltroEstado || cuotasFechaDesde || cuotasFechaHasta) && (
+                    <div className="col-span-1 sm:col-span-2 md:col-span-4 flex justify-end items-end">
                       <button
-                        onClick={() => { setCuotasSearch(''); setCuotasFiltroPlan(''); setCuotasFiltroEstado(''); }}
+                        onClick={() => { setCuotasSearch(''); setCuotasFiltroPlan(''); setCuotasFiltroEstado(''); setCuotasFechaDesde(''); setCuotasFechaHasta(''); }}
                         className="text-red-400 hover:bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20 text-sm whitespace-nowrap transition-colors flex items-center gap-2"
                       >
                         <Trash2 className="w-4 h-4" /> Limpiar Filtros
