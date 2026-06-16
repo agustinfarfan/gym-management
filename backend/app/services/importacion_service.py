@@ -355,12 +355,6 @@ def _procesar_socio(row, db: Session, report: dict, row_num: int):
     if sucursal_val:
         sucursal = db.query(Sucursal).filter(Sucursal.nombre.ilike(f"%{str(sucursal_val)}%")).first()
         if sucursal: sucursal_id = sucursal.id
-        
-    profesor_id = None
-    profesor_val = _clean_value(row.get("profesor_email")) or _clean_value(row.get("profesor_de_cabecera"))
-    if profesor_val:
-        profesor = db.query(Administrador).filter(Administrador.email.ilike(f"%{str(profesor_val)}%")).first()
-        if profesor: profesor_id = profesor.id
 
     exist = db.query(Socio).filter((Socio.email == email) | (Socio.dni == dni)).first()
     if exist:
@@ -373,7 +367,6 @@ def _procesar_socio(row, db: Session, report: dict, row_num: int):
         if _clean_value(row.get("estado_cuenta")): exist.estado_cuenta = str(_clean_value(row.get("estado_cuenta")))
         if plan_id is not None: exist.plan_id = plan_id
         if sucursal_id is not None: exist.sucursal_id = sucursal_id
-        if profesor_id is not None: exist.profesor_id = profesor_id
         db.flush()
         report["socios_insertados"] += 1
         return
@@ -389,8 +382,7 @@ def _procesar_socio(row, db: Session, report: dict, row_num: int):
         estado=str(_clean_value(row.get("estado"))) if _clean_value(row.get("estado")) else None,
         estado_cuenta=str(_clean_value(row.get("estado_cuenta"))) if _clean_value(row.get("estado_cuenta")) else None,
         plan_id=plan_id,
-        sucursal_id=sucursal_id,
-        profesor_id=profesor_id
+        sucursal_id=sucursal_id
     )
     db.add(nuevo_socio)
     db.flush()
@@ -431,7 +423,6 @@ def _procesar_rutina(row, db: Session, report: dict, row_num: int):
         if entrenador_id is not None: exist_rutina.entrenador_id = entrenador_id
         if _clean_value(row.get("descripcion")): exist_rutina.descripcion = str(_clean_value(row.get("descripcion")))
 
-        if _clean_value(row.get("estado")): exist_rutina.estado = str(_clean_value(row.get("estado")))
         if _clean_value(row.get("contenido")): exist_rutina.contenido = str(_clean_value(row.get("contenido")))
         db.flush()
         report["rutinas_insertadas"] += 1
@@ -443,7 +434,6 @@ def _procesar_rutina(row, db: Session, report: dict, row_num: int):
         nombre=str(nombre),
         descripcion=str(_clean_value(row.get("descripcion"))) if _clean_value(row.get("descripcion")) else None,
 
-        estado=str(_clean_value(row.get("estado"))) if _clean_value(row.get("estado")) else None,
         contenido=str(_clean_value(row.get("contenido"))) if _clean_value(row.get("contenido")) else None
     )
     db.add(nueva_rutina)

@@ -16,7 +16,7 @@ export default function Dashboard() {
   
   // Filters
   const [selectedSucursal, setSelectedSucursal] = useState('');
-  const [selectedMes, setSelectedMes] = useState(''); // YYYY-MM format
+  const [selectedPeriodo, setSelectedPeriodo] = useState('mensual'); 
   
   const [loading, setLoading] = useState(true);
 
@@ -41,7 +41,7 @@ export default function Dashboard() {
         setLoading(true);
         const params = {};
         if (selectedSucursal) params.sucursal_id = selectedSucursal;
-        if (selectedMes) params.mes = selectedMes;
+        if (selectedPeriodo) params.periodo = selectedPeriodo;
 
         const [kpisRes, chartsRes] = await Promise.all([
           api.get('/api/dashboard/kpis', { params }),
@@ -62,20 +62,7 @@ export default function Dashboard() {
     intervalId = setInterval(fetchDashboardData, 10000); // Polling every 10s
     
     return () => clearInterval(intervalId);
-  }, [selectedSucursal, selectedMes]);
-
-  // Generate last 12 months for the month selector
-  const generateMonthOptions = () => {
-    const options = [];
-    const today = new Date();
-    for (let i = 0; i < 12; i++) {
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const label = d.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
-      options.push({ value: val, label: label.charAt(0).toUpperCase() + label.slice(1) });
-    }
-    return options;
-  };
+  }, [selectedSucursal, selectedPeriodo]);
 
   const SimpleCard = ({ value, label, subtitle }) => (
     <div className="bg-surface-800 border border-gray-700/50 p-4 rounded-lg flex flex-col justify-center items-center text-center">
@@ -104,16 +91,17 @@ export default function Dashboard() {
           </select>
         </div>
         <div className="flex flex-col items-center">
-          <label className="text-primary-400 font-bold text-sm mb-1">Mes</label>
+          <label className="text-primary-400 font-bold text-sm mb-1">Período</label>
           <select 
             className="input-field w-48 text-center"
-            value={selectedMes}
-            onChange={(e) => setSelectedMes(e.target.value)}
+            value={selectedPeriodo}
+            onChange={(e) => setSelectedPeriodo(e.target.value)}
           >
-            <option value="">Todos</option>
-            {generateMonthOptions().map(o => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
+            <option value="mensual">Mensual</option>
+            <option value="bimestral">Bimestral</option>
+            <option value="trimestral">Trimestral</option>
+            <option value="semestral">Semestral</option>
+            <option value="anual">Anual</option>
           </select>
         </div>
       </div>
@@ -133,12 +121,12 @@ export default function Dashboard() {
             {/* Left Column Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-1 gap-4">
               <SimpleCard 
-                value={`${kpis.aumento_fact_mom > 0 ? '+' : ''}${kpis.aumento_fact_mom.toLocaleString('es-AR')}%`} 
-                label="Aumento Fact. MoM %" 
+                value={`${kpis.aumento_fact > 0 ? '+' : ''}${kpis.aumento_fact.toLocaleString('es-AR')}%`} 
+                label="Aumento Fact. %" 
               />
               <SimpleCard 
                 value={`${kpis.crec_neto_socios > 0 ? '+' : ''}${kpis.crec_neto_socios}`} 
-                label="Crec. Neto Socios del Mes" 
+                label={`Crec. Neto Socios`} 
               />
               <SimpleCard 
                 value={kpis.total_socios} 

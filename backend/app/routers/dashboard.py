@@ -16,19 +16,25 @@ router = APIRouter()
 @router.get("/kpis")
 def get_kpis(
     sucursal_id: Optional[int] = None,
-    mes: Optional[str] = None, # Formato YYYY-MM
+    periodo: Optional[str] = "mensual",
     db: Session = Depends(get_db), 
     current_user = Depends(get_current_user)
 ):
     hoy = date.today()
-    if mes:
-        try:
-            target_date = datetime.strptime(mes, "%Y-%m").date()
-            primer_dia_mes = target_date
-        except ValueError:
-            primer_dia_mes = hoy.replace(day=1)
-    else:
-        primer_dia_mes = hoy.replace(day=1)
+    
+    # Determinar el intervalo de días para el período
+    dias_periodo = 30
+    if periodo == "bimestral":
+        dias_periodo = 60
+    elif periodo == "trimestral":
+        dias_periodo = 90
+    elif periodo == "semestral":
+        dias_periodo = 180
+    elif periodo == "anual":
+        dias_periodo = 365
+    
+    fecha_inicio = hoy - timedelta(days=dias_periodo)
+    fecha_inicio_anterior = fecha_inicio - timedelta(days=dias_periodo)
 
     # Filtrado base
     socios_query = db.query(Socio)
@@ -54,34 +60,30 @@ def get_kpis(
     # 1. Total Socios (Activos)
     total_socios = socios_query.filter(Socio.estado == "activo").count()
 
-    # 2. Aumento Facturación MoM %
-    # Mes actual (usando primer_dia_mes)
-    siguiente_mes = (primer_dia_mes + timedelta(days=32)).replace(day=1)
-    ingresos_mes = pagos_query.filter(
+    # 2. Aumento Facturación %
+    ingresos_periodo = pagos_query.filter(
         Pago.estado == "confirmado",
-        Pago.fecha_pago >= primer_dia_mes,
-        Pago.fecha_pago < siguiente_mes
+        Pago.fecha_pago >= fecha_inicio,
+        Pago.fecha_pago <= hoy
     ).with_entities(func.sum(Pago.monto)).scalar() or 0
 
-    # Mes anterior
-    mes_anterior_inicio = (primer_dia_mes - timedelta(days=1)).replace(day=1)
-    ingresos_mes_anterior = pagos_query.filter(
+    # Periodo anterior
+    ingresos_periodo_anterior = pagos_query.filter(
         Pago.estado == "confirmado",
-        Pago.fecha_pago >= mes_anterior_inicio,
-        Pago.fecha_pago < primer_dia_mes
+        Pago.fecha_pago >= fecha_inicio_anterior,
+        Pago.fecha_pago < fecha_inicio
     ).with_entities(func.sum(Pago.monto)).scalar() or 0
 
-    aumento_fact_mom = 0
-    if ingresos_mes_anterior > 0:
-        aumento_fact_mom = ((ingresos_mes - ingresos_mes_anterior) / ingresos_mes_anterior) * 100
-    elif ingresos_mes > 0:
-        aumento_fact_mom = 100.0
+    aumento_fact = 0
+    if ingresos_periodo_anterior > 0:
+        aumento_fact = ((ingresos_periodo - ingresos_periodo_anterior) / ingresos_periodo_anterior) * 100
+    elif ingresos_periodo > 0:
+        aumento_fact = 100.0
 
-    # 3. Crecimiento Neto Socios del Mes (Altas - Bajas simuladas)
-    # Altas en este mes
+    # 3. Crecimiento Neto Socios del Período
     socios_nuevos = socios_query.filter(
-        Socio.fecha_alta >= primer_dia_mes,
-        Socio.fecha_alta < siguiente_mes
+        Socio.fecha_alta >= fecha_inicio,
+        Socio.fecha_alta <= hoy
     ).count()
     # Para el MVP, asumiremos Bajas como inactivos dados de baja este mes. 
     # Como no guardamos fecha_baja simple en Socio, usaremos solo nuevos como crecimiento o estimaremos 0 bajas.
@@ -106,7 +108,7 @@ def get_kpis(
     ltv = (ingresos_totales_historicos / total_historico_socios) if total_historico_socios > 0 else 0
 
     return {
-        "aumento_fact_mom": round(aumento_fact_mom, 1),
+        "aumento_fact": round(aumento_fact, 1),
         "crec_neto_socios": crec_neto,
         "total_socios": total_socios,
         "ltv": float(ltv),
@@ -119,6 +121,7 @@ def get_kpis(
 @router.get("/charts")
 def get_charts(
     sucursal_id: Optional[int] = None,
+    periodo: Optional[str] = "mensual",
     db: Session = Depends(get_db), 
     current_user = Depends(get_current_user)
 ):
