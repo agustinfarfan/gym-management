@@ -38,6 +38,11 @@ export default function Pagos() {
   const [socioInfo, setSocioInfo] = useState(null); // info del socio seleccionado en el modal
   const [fechaVencLocked, setFechaVencLocked] = useState(false); // true cuando la cuota está incompleta
 
+  const [cuotasSearch, setCuotasSearch] = useState('');
+  const [cuotasFiltroPlan, setCuotasFiltroPlan] = useState('');
+  const [cuotasFiltroEstado, setCuotasFiltroEstado] = useState('');
+  const [showCuotasFilters, setShowCuotasFilters] = useState(false);
+
   const fetchPagos = async () => {
     setLoading(true);
     try {
@@ -244,6 +249,14 @@ export default function Pagos() {
       return new Date(a.fecha_vencimiento_actual.includes('T') ? a.fecha_vencimiento_actual : a.fecha_vencimiento_actual + 'T00:00:00') - new Date(b.fecha_vencimiento_actual.includes('T') ? b.fecha_vencimiento_actual : b.fecha_vencimiento_actual + 'T00:00:00');
     });
 
+  const finalCuotas = sortedCuotas.filter(c => {
+    const searchStr = `${c.nombre} ${c.apellido} ${c.dni}`.toLowerCase();
+    const matchesSearch = searchStr.includes(cuotasSearch.toLowerCase());
+    const matchesPlan = cuotasFiltroPlan ? (c.plan_nombre === cuotasFiltroPlan || (c.plan_id && c.plan_id.toString() === cuotasFiltroPlan)) : true;
+    const matchesEstado = cuotasFiltroEstado ? c.estado_cuota === cuotasFiltroEstado : true;
+    return matchesSearch && matchesPlan && matchesEstado;
+  });
+
   const filteredSocios = socios.filter(s => 
     `${s.nombre} ${s.apellido} ${s.dni}`.toLowerCase().includes(socioSearch.toLowerCase())
   );
@@ -302,9 +315,70 @@ export default function Pagos() {
         <div className="flex-grow">
           {activeTab === 'seguimiento_cuotas' && (
             <div className="animate-fade-in">
+              {/* Filtros Seguimiento Cuotas */}
+              <div className="mb-6 flex flex-col gap-4">
+                <div className="flex gap-2">
+                  <input
+                    type="text" placeholder="Buscar por nombre o DNI de socio..."
+                    value={cuotasSearch} onChange={(e) => setCuotasSearch(e.target.value)}
+                    className="input-field flex-grow"
+                  />
+                  <button
+                    onClick={() => setShowCuotasFilters(!showCuotasFilters)}
+                    className={`btn-secondary flex items-center gap-2 whitespace-nowrap transition-all ${showCuotasFilters ? 'bg-surface-700 text-primary-400 border-primary-500/50' : ''}`}
+                  >
+                    <SlidersHorizontal className="w-4 h-4" />
+                    <span className="hidden sm:inline">Filtros</span>
+                    {showCuotasFilters ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 bg-surface-800 p-4 rounded-lg border border-gray-700/50 transition-all duration-300 overflow-hidden ${showCuotasFilters ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0 py-0 border-transparent'}`}>
+                  <div>
+                    <label className="label text-xs">Plan</label>
+                    <select
+                      className="input-field"
+                      value={cuotasFiltroPlan}
+                      onChange={(e) => setCuotasFiltroPlan(e.target.value)}
+                    >
+                      <option value="">Todos los Planes</option>
+                      {planes.map(p => (
+                        <option key={p.id} value={p.nombre}>{p.nombre}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label text-xs">Estado Cuota</label>
+                    <select
+                      className="input-field"
+                      value={cuotasFiltroEstado}
+                      onChange={(e) => setCuotasFiltroEstado(e.target.value)}
+                    >
+                      <option value="">Todos los Estados</option>
+                      <option value="al_dia">Al Día</option>
+                      <option value="por_vencer">Por Vencer</option>
+                      <option value="vencido">Vencida</option>
+                      <option value="pago_incompleto">Pago Incompleto</option>
+                      <option value="en_deuda">En Deuda</option>
+                    </select>
+                  </div>
+
+                  {(cuotasSearch || cuotasFiltroPlan || cuotasFiltroEstado) && (
+                    <div className="col-span-1 sm:col-span-2 md:col-span-3 flex justify-end items-end">
+                      <button
+                        onClick={() => { setCuotasSearch(''); setCuotasFiltroPlan(''); setCuotasFiltroEstado(''); }}
+                        className="text-red-400 hover:bg-red-500/10 px-4 py-2 rounded-lg border border-red-500/20 text-sm whitespace-nowrap transition-colors flex items-center gap-2"
+                      >
+                        <Trash2 className="w-4 h-4" /> Limpiar Filtros
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               {loading ? (
                 <div className="flex justify-center py-12"><div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" /></div>
-              ) : sortedCuotas.length === 0 ? (
+              ) : finalCuotas.length === 0 ? (
                 <div className="text-center py-12 text-gray-500">No se encontraron socios</div>
               ) : (
                 <div className="card overflow-hidden p-0 border-gray-700/50">
@@ -321,7 +395,7 @@ export default function Pagos() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-700/50">
-                        {sortedCuotas.map((c) => {
+                        {finalCuotas.map((c) => {
                           const pct = c.porcentaje_pagado || 0;
                           return (
                             <tr key={c.id} className="hover:bg-surface-700/30 transition-colors">
