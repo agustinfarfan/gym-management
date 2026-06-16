@@ -28,7 +28,10 @@ def _parse_date(val):
     if isinstance(val, (datetime, date)):
         return val
     try:
-        return pd.to_datetime(val).date()
+        from dateutil import parser
+        # Convertimos a string primero para aislar tipos problemáticos
+        parsed = parser.parse(str(val), fuzzy=True)
+        return parsed.date()
     except Exception:
         return None
 
@@ -59,9 +62,13 @@ def process_import(file: UploadFile, db: Session):
 
         for sheet_name, df in df_dict.items():
             df.columns = [str(c).strip().lower() for c in df.columns]
+            print(f"[{datetime.now()}] Procesando hoja: {sheet_name} ({len(df)} filas)")
             
             for index, row in df.iterrows():
                 row_num = index + 2
+                
+                if row_num % 100 == 0:
+                    print(f"[{datetime.now()}] Procesando fila {row_num} de la hoja {sheet_name}...")
                 
                 try:
                     s_name = sheet_name.lower()
@@ -88,14 +95,14 @@ def process_import(file: UploadFile, db: Session):
                 except Exception as e:
                     report["errores"].append(f"Fila {row_num} (Hoja {sheet_name}): {str(e)}")
 
+            # Flush after processing the entire sheet
+            db.flush()
+
         if len(report["errores"]) > 0:
             db.rollback()
             raise HTTPException(status_code=400, detail={"mensaje": "Migración fallida por errores en los datos", "reporte": report})
 
         db.commit()
-        
-        from app.services.socio_service import sincronizar_estados_y_notificar
-        sincronizar_estados_y_notificar(db)
         
         return {"mensaje": "Migración completada con éxito", "reporte": report}
 
@@ -130,7 +137,6 @@ def _procesar_entrenador(row, db: Session, report: dict, row_num: int):
             if sucursal: exist.sucursal_id = sucursal.id
             
         if _clean_value(row.get("activo")) is not None: exist.activo = bool(_clean_value(row.get("activo")))
-        db.flush()
         report["entrenadores_insertados"] += 1
         return
     
@@ -154,7 +160,6 @@ def _procesar_entrenador(row, db: Session, report: dict, row_num: int):
         activo=bool(_clean_value(row.get("activo", True)))
     )
     db.add(nuevo_entrenador)
-    db.flush()
     report["entrenadores_insertados"] += 1
 
 
@@ -181,7 +186,6 @@ def _procesar_administrador(row, db: Session, report: dict, row_num: int):
             if sucursal: exist.sucursal_id = sucursal.id
             
         if _clean_value(row.get("activo")) is not None: exist.activo = bool(_clean_value(row.get("activo")))
-        db.flush()
         report["administradores_insertados"] += 1
         return
     
@@ -203,7 +207,6 @@ def _procesar_administrador(row, db: Session, report: dict, row_num: int):
         activo=bool(_clean_value(row.get("activo", True)))
     )
     db.add(nuevo_admin)
-    db.flush()
     report["administradores_insertados"] += 1
 
 
@@ -217,7 +220,6 @@ def _procesar_sucursal(row, db: Session, report: dict, row_num: int):
         if _clean_value(row.get("direccion")): exist.direccion = str(_clean_value(row.get("direccion")))
         if _clean_value(row.get("telefono")): exist.telefono = str(_clean_value(row.get("telefono")))
         if _clean_value(row.get("activo")) is not None: exist.activo = bool(_clean_value(row.get("activo")))
-        db.flush()
         report["sucursales_insertadas"] += 1
         return
         
@@ -228,7 +230,6 @@ def _procesar_sucursal(row, db: Session, report: dict, row_num: int):
         activo=bool(_clean_value(row.get("activo", True))) if _clean_value(row.get("activo")) is not None else None
     )
     db.add(nueva_sucursal)
-    db.flush()
     report["sucursales_insertadas"] += 1
 
 
@@ -242,7 +243,6 @@ def _procesar_plan(row, db: Session, report: dict, row_num: int):
         if _clean_value(row.get("meses")) is not None: exist.meses = int(_clean_value(row.get("meses")))
         if _clean_value(row.get("precio")) is not None: exist.precio = float(_clean_value(row.get("precio")))
         if _clean_value(row.get("estado")): exist.estado = str(_clean_value(row.get("estado")))
-        db.flush()
         report["planes_insertados"] += 1
         return
         
@@ -253,7 +253,6 @@ def _procesar_plan(row, db: Session, report: dict, row_num: int):
         estado=str(_clean_value(row.get("estado"))) if _clean_value(row.get("estado")) else None
     )
     db.add(nuevo_plan)
-    db.flush()
     report["planes_insertados"] += 1
 
 
@@ -291,7 +290,6 @@ def _procesar_historial_cuenta(row, db: Session, report: dict, row_num: int):
     if exist:
         exist.estado = str(estado)
         if _clean_value(row.get("observaciones")): exist.observaciones = str(_clean_value(row.get("observaciones")))
-        db.flush()
         report["historial_cuenta_insertado"] += 1
         return
         
@@ -303,7 +301,6 @@ def _procesar_historial_cuenta(row, db: Session, report: dict, row_num: int):
         observaciones=str(_clean_value(row.get("observaciones"))) if _clean_value(row.get("observaciones")) else None
     )
     db.add(nuevo_historial)
-    db.flush()
     report["historial_cuenta_insertado"] += 1
 
 
@@ -330,7 +327,6 @@ def _procesar_historial_socio(row, db: Session, report: dict, row_num: int):
         motivo_baja=str(_clean_value(row.get("motivo_baja"))) if _clean_value(row.get("motivo_baja")) else None
     )
     db.add(nuevo_historial)
-    db.flush()
     report["historial_socios_insertado"] += 1
 
 
@@ -385,7 +381,6 @@ def _procesar_socio(row, db: Session, report: dict, row_num: int):
         sucursal_id=sucursal_id
     )
     db.add(nuevo_socio)
-    db.flush()
     report["socios_insertados"] += 1
 
 
@@ -424,7 +419,6 @@ def _procesar_rutina(row, db: Session, report: dict, row_num: int):
         if _clean_value(row.get("descripcion")): exist_rutina.descripcion = str(_clean_value(row.get("descripcion")))
 
         if _clean_value(row.get("contenido")): exist_rutina.contenido = str(_clean_value(row.get("contenido")))
-        db.flush()
         report["rutinas_insertadas"] += 1
         return
 
@@ -437,7 +431,6 @@ def _procesar_rutina(row, db: Session, report: dict, row_num: int):
         contenido=str(_clean_value(row.get("contenido"))) if _clean_value(row.get("contenido")) else None
     )
     db.add(nueva_rutina)
-    db.flush()
     report["rutinas_insertadas"] += 1
 
 
@@ -502,7 +495,6 @@ def _procesar_pago(row, db: Session, report: dict, row_num: int):
         if _clean_value(row.get("metodo_pago")): exist_pago.metodo_pago = str(_clean_value(row.get("metodo_pago")))
         if _clean_value(row.get("observaciones")): exist_pago.observaciones = str(_clean_value(row.get("observaciones")))
         if sucursal_id is not None: exist_pago.sucursal_id = sucursal_id
-        db.flush()
         report["pagos_insertados"] += 1
         return
 
@@ -517,5 +509,4 @@ def _procesar_pago(row, db: Session, report: dict, row_num: int):
         sucursal_id=sucursal_id
     )
     db.add(nuevo_pago)
-    db.flush()
     report["pagos_insertados"] += 1

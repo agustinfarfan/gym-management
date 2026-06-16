@@ -92,8 +92,9 @@ def get_kpis(
     # 4. Cuotas Impagas y Tasa de Morosidad
     # Bug fixed: Using Capital letters matching DB logic ("Vencida", "En Deuda")
     cuotas_impagas = socios_query.filter(Socio.estado_cuenta.in_(["Vencida", "En Deuda"])).count()
+    cuotas_en_deuda = socios_query.filter(Socio.estado_cuenta.in_(["En Deuda"])).count()
     cantidad_total_socios = socios_query.count()
-    tasa_morosidad = (cuotas_impagas / cantidad_total_socios * 100) if cantidad_total_socios > 0 else 0
+    tasa_morosidad = (cuotas_en_deuda / cantidad_total_socios * 100) if cantidad_total_socios > 0 else 0
 
     # 5. MRR Esperado (Suma del precio del plan de todos los socios activos)
     socios_activos_con_plan = socios_query.join(Plan, isouter=True).filter(Socio.estado == "activo").all()

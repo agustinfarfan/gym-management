@@ -13,18 +13,18 @@ const emptyPlanForm = { nombre: '', meses: 1, precio: '' };
 
 export default function Pagos() {
   const [activeTab, setActiveTab] = useState('seguimiento_cuotas');
-  
+
   const [pagos, setPagos] = useState([]);
   const [socios, setSocios] = useState([]);
   const [estadoCuotas, setEstadoCuotas] = useState([]);
   const [planes, setPlanes] = useState([]);
   const [cuotasPendientes, setCuotasPendientes] = useState([]);
-  
+
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [showObsModal, setShowObsModal] = useState(null); // pago object or null
-  
+
   const [socioSearch, setSocioSearch] = useState('');
   const [showSocioDropdown, setShowSocioDropdown] = useState(false);
   const [form, setForm] = useState(emptyForm);
@@ -54,7 +54,7 @@ export default function Pagos() {
       if (filtroMetodo) params.metodo_pago = filtroMetodo;
       if (fechaDesde) params.fecha_desde = fechaDesde;
       if (fechaHasta) params.fecha_hasta = fechaHasta;
-      
+
       const res = await api.get('/pagos/', { params });
       setPagos(res.data);
     } catch { /* handle */ }
@@ -119,10 +119,10 @@ export default function Pagos() {
     }
 
     const cuotaInfo = estadoCuotas.find(c => c.id === Number(socioId));
-    
+
     if (cuotaInfo && cuotaInfo.plan_precio > 0) {
       const cuotaCompleta = cuotaInfo.monto_faltante <= 0;
-      
+
       let fechaVenc = '';
       if (cuotaCompleta && cuotaInfo.fecha_vencimiento_actual && cuotaInfo.plan_meses) {
         // Cuota completa → calcular siguiente fecha de vencimiento
@@ -230,7 +230,7 @@ export default function Pagos() {
 
   const columnsPagos = [
     { key: 'id', label: 'ID' },
-    { key: 'socio_id', label: 'Socio', render: (r) => getSocioNombre(r.socio_id) },
+    { key: 'socio_id', label: 'Socio', render: (r) => getSocioNombre(r.socio_id), sortValue: (r) => getSocioNombre(r.socio_id) },
     { key: 'monto', label: 'Monto', render: (r) => `$ ${Number(r.monto).toLocaleString('es-AR', { minimumFractionDigits: 2 })}` },
     { key: 'metodo_pago', label: 'Método', render: (r) => <span className="capitalize">{r.metodo_pago}</span> },
     { key: 'fecha_pago', label: 'Fecha', render: (r) => r.fecha_pago ? new Date(r.fecha_pago.includes('T') ? r.fecha_pago : r.fecha_pago + 'T00:00:00').toLocaleDateString('es-AR') : '-' },
@@ -274,7 +274,7 @@ export default function Pagos() {
     return matchesSearch && matchesPlan && matchesEstado && matchesFechaDesde && matchesFechaHasta;
   });
 
-  const filteredSocios = socios.filter(s => 
+  const filteredSocios = socios.filter(s =>
     `${s.nombre} ${s.apellido} ${s.dni}`.toLowerCase().includes(socioSearch.toLowerCase())
   );
 
@@ -305,25 +305,22 @@ export default function Pagos() {
         <div className="flex gap-4 border-b border-gray-700/50 mb-6">
           <button
             onClick={() => setActiveTab('seguimiento_cuotas')}
-            className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
-              activeTab === 'seguimiento_cuotas' ? 'border-primary-500 text-primary-400' : 'border-transparent text-gray-400 hover:text-gray-200'
-            }`}
+            className={`pb-3 text-sm font-medium transition-colors border-b-2 ${activeTab === 'seguimiento_cuotas' ? 'border-primary-500 text-primary-400' : 'border-transparent text-gray-400 hover:text-gray-200'
+              }`}
           >
             Seguimiento de Cuotas
           </button>
           <button
             onClick={() => setActiveTab('registro_pagos')}
-            className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
-              activeTab === 'registro_pagos' ? 'border-primary-500 text-primary-400' : 'border-transparent text-gray-400 hover:text-gray-200'
-            }`}
+            className={`pb-3 text-sm font-medium transition-colors border-b-2 ${activeTab === 'registro_pagos' ? 'border-primary-500 text-primary-400' : 'border-transparent text-gray-400 hover:text-gray-200'
+              }`}
           >
             Registro de Pagos
           </button>
           <button
             onClick={() => setActiveTab('planes')}
-            className={`pb-3 text-sm font-medium transition-colors border-b-2 ${
-              activeTab === 'planes' ? 'border-primary-500 text-primary-400' : 'border-transparent text-gray-400 hover:text-gray-200'
-            }`}
+            className={`pb-3 text-sm font-medium transition-colors border-b-2 ${activeTab === 'planes' ? 'border-primary-500 text-primary-400' : 'border-transparent text-gray-400 hover:text-gray-200'
+              }`}
           >
             Planes y Tarifas
           </button>
@@ -465,7 +462,7 @@ export default function Pagos() {
                                         </span>
                                       )}
                                       {c.monto_faltante <= 0 && (
-                                        <span className="text-emerald-400 font-medium flex items-center gap-1">Completo <Check className="w-3 h-3"/></span>
+                                        <span className="text-emerald-400 font-medium flex items-center gap-1">Completo <Check className="w-3 h-3" /></span>
                                       )}
                                     </div>
                                   </div>
@@ -507,22 +504,20 @@ export default function Pagos() {
                       return (
                         <div
                           key={cuota.socio_id}
-                          className={`relative overflow-hidden rounded-xl border p-4 transition-all hover:scale-[1.02] hover:shadow-lg ${
-                            (esVencido || esEnDeuda)
+                          className={`relative overflow-hidden rounded-xl border p-4 transition-all hover:scale-[1.02] hover:shadow-lg ${(esVencido || esEnDeuda)
                               ? 'bg-gradient-to-br from-red-950/40 to-surface-800 border-red-500/30'
                               : esPorVencer
-                              ? 'bg-gradient-to-br from-amber-950/40 to-surface-800 border-amber-500/30'
-                              : esPagoIncompleto
-                              ? 'bg-gradient-to-br from-orange-950/40 to-surface-800 border-orange-500/30'
-                              : 'bg-gradient-to-br from-surface-800 to-surface-900 border-gray-700/50'
-                          }`}
+                                ? 'bg-gradient-to-br from-amber-950/40 to-surface-800 border-amber-500/30'
+                                : esPagoIncompleto
+                                  ? 'bg-gradient-to-br from-orange-950/40 to-surface-800 border-orange-500/30'
+                                  : 'bg-gradient-to-br from-surface-800 to-surface-900 border-gray-700/50'
+                            }`}
                         >
                           {/* Estado badge */}
                           <div className="absolute top-3 right-3">
-                            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                              (esVencido || esEnDeuda) ? 'bg-red-500/20 text-red-400' : esPorVencer ? 'bg-amber-500/20 text-amber-400' : esPagoIncompleto ? 'bg-orange-500/20 text-orange-400' : 'bg-blue-500/20 text-blue-400'
-                            }`}>
-                              {esVencido ? <span className="flex items-center gap-1"><AlertTriangle className="w-3 h-3"/> Vencida</span> : esEnDeuda ? <span className="flex items-center gap-1"><AlertTriangle className="w-3 h-3"/> En Deuda</span> : esPorVencer ? <span className="flex items-center gap-1"><Clock className="w-3 h-3"/> Por Vencer</span> : esPagoIncompleto ? <span className="flex items-center gap-1"><Hourglass className="w-3 h-3"/> Pago Incompleto</span> : 'Pendiente'}
+                            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 ${(esVencido || esEnDeuda) ? ' text-red-400' : esPorVencer ? ' text-amber-400' : esPagoIncompleto ? ' text-orange-400' : ' text-blue-400'
+                              }`}>
+                              {esVencido ? <span className="flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Vencida</span> : esEnDeuda ? <span className="flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> En Deuda</span> : esPorVencer ? <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> Por Vencer</span> : esPagoIncompleto ? <span className="flex items-center gap-1"><Hourglass className="w-3 h-3" /> Pago Incompleto</span> : 'Pendiente'}
                             </span>
                           </div>
 
@@ -572,15 +567,14 @@ export default function Pagos() {
                           {/* CTA button */}
                           <button
                             onClick={() => handleRegistrarDesde(cuota)}
-                            className={`w-full py-2 rounded-lg text-sm font-semibold transition-all ${
-                              esVencido
+                            className={`w-full py-2 rounded-lg text-sm font-semibold transition-all ${esVencido
                                 ? 'bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30'
                                 : esPagoIncompleto
-                                ? 'bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/30'
-                                : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30'
-                            }`}
+                                  ? 'bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/30'
+                                  : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30'
+                              }`}
                           >
-                            <span className="flex items-center justify-center gap-2"><CreditCard className="w-4 h-4"/> Registrar Pago</span>
+                            <span className="flex items-center justify-center gap-2"><CreditCard className="w-4 h-4" /> Registrar Pago</span>
                           </button>
                         </div>
                       );
@@ -675,7 +669,7 @@ export default function Pagos() {
                 actions={(row) => (
                   <>
                     {row.observaciones && (
-                      <button onClick={() => setShowObsModal(row)} className="text-sky-400 hover:text-sky-300 text-sm font-medium flex items-center gap-1" title="Ver observación"><FileText className="w-4 h-4"/> Obs.</button>
+                      <button onClick={() => setShowObsModal(row)} className="text-sky-400 hover:text-sky-300 text-sm font-medium flex items-center gap-1" title="Ver observación"><FileText className="w-4 h-4" /> Obs.</button>
                     )}
                     {(row.estado === 'pendiente' || row.estado === 'parcial') && (
                       <>
@@ -713,9 +707,9 @@ export default function Pagos() {
               <div className="grid grid-cols-1 gap-4 relative">
                 <div>
                   <label className="label">Buscar y Seleccionar Socio</label>
-                  <input 
-                    type="text" 
-                    className="input-field w-full" 
+                  <input
+                    type="text"
+                    className="input-field w-full"
                     placeholder="Escriba nombre, apellido o DNI para buscar..."
                     value={socioSearch}
                     onChange={(e) => {
@@ -731,8 +725,8 @@ export default function Pagos() {
                   {showSocioDropdown && (
                     <div className="absolute z-[110] w-full mt-1 bg-surface-800 border border-gray-700/50 rounded-lg shadow-xl max-h-60 overflow-y-auto">
                       {filteredSocios.length > 0 ? filteredSocios.map(s => (
-                        <div 
-                          key={s.id} 
+                        <div
+                          key={s.id}
                           className={`px-4 py-2.5 hover:bg-surface-700 cursor-pointer transition-colors flex justify-between items-center ${form.socio_id == s.id ? 'bg-primary-500/10 border-l-2 border-primary-500' : ''}`}
                           onClick={() => {
                             handleSocioSelection(s.id);
@@ -755,7 +749,7 @@ export default function Pagos() {
               {socioInfo && socioInfo.plan_precio > 0 && (
                 <div className="bg-surface-800/60 border border-gray-700/50 rounded-lg p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-gray-200 flex items-center gap-2"><ClipboardList className="w-4 h-4"/> {socioInfo.plan_nombre}</span>
+                    <span className="text-sm font-semibold text-gray-200 flex items-center gap-2"><ClipboardList className="w-4 h-4" /> {socioInfo.plan_nombre}</span>
                     <span className="text-xs text-gray-400">
                       Precio plan: <span className="text-primary-400 font-semibold">${Number(socioInfo.plan_precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
                     </span>
@@ -776,7 +770,7 @@ export default function Pagos() {
                     {socioInfo.monto_faltante > 0 ? (
                       <span className="text-orange-400">Faltante: ${Number(socioInfo.monto_faltante).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
                     ) : (
-                      <span className="text-emerald-400 flex items-center gap-1"><Check className="w-3 h-3"/> Cuota completa (nuevo periodo)</span>
+                      <span className="text-emerald-400 flex items-center gap-1"><Check className="w-3 h-3" /> Cuota completa (nuevo periodo)</span>
                     )}
                   </div>
                 </div>
@@ -797,7 +791,7 @@ export default function Pagos() {
                 </div>
               </div>
               <div>
-                <label className="label flex items-center gap-2">Fecha de Vencimiento {fechaVencLocked && <span className="text-xs text-amber-400 ml-1 flex items-center gap-1"><Lock className="w-3 h-3"/> Cuota en curso</span>}</label>
+                <label className="label flex items-center gap-2">Fecha de Vencimiento {fechaVencLocked && <span className="text-xs text-amber-400 ml-1 flex items-center gap-1"><Lock className="w-3 h-3" /> Cuota en curso</span>}</label>
                 <input
                   type="date"
                   className={`input-field ${fechaVencLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
@@ -825,7 +819,7 @@ export default function Pagos() {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
           <div className="card w-full max-w-md p-5 animate-fade-in">
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-lg font-semibold text-gray-100 flex items-center gap-2"><FileText className="w-5 h-5"/> Observación del Pago #{showObsModal.id}</h2>
+              <h2 className="text-lg font-semibold text-gray-100 flex items-center gap-2"><FileText className="w-5 h-5" /> Observación del Pago #{showObsModal.id}</h2>
               <button onClick={() => setShowObsModal(null)} className="text-gray-400 hover:text-white text-xl">&times;</button>
             </div>
             <div className="bg-surface-800 border border-gray-700/50 rounded-lg p-4 mb-2">

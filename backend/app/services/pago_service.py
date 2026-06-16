@@ -160,7 +160,7 @@ def obtener_cuotas_pendientes(db: Session) -> list[dict]:
     pendientes = []
     for c in estado_cuotas:
         # Solo incluir socios con plan y deuda pendiente
-        if c.get("plan_precio", 0) > 0 and c.get("monto_faltante", 0) > 0:
+        if c.get("plan_precio", 0) > 0 and c.get("monto_faltante", 0) > 0 and c.get("estado_socio") == 'inactivo':
             pendientes.append({
                 "socio_id": c["id"],
                 "socio_nombre": f"{c['nombre']} {c['apellido']}",

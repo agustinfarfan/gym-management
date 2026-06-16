@@ -7,9 +7,10 @@ from app.config import get_settings
 settings = get_settings()
 
 if settings.USE_SQLITE:
+    from sqlalchemy import event
     engine = create_engine(
         settings.DATABASE_URL,
-        connect_args={"check_same_thread": False},
+        connect_args={"check_same_thread": False, "timeout": 15},
         echo=False,
     )
 

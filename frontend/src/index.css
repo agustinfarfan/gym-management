@@ -69,6 +69,10 @@
            transition-all duration-200;
   }
 
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+
   .label {
     @apply block text-sm font-medium text-gray-300 mb-1;
   }

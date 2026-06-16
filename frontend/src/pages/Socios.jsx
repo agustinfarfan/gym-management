@@ -35,7 +35,7 @@ export default function Socios() {
   const [sucursalFilter, setSucursalFilter] = useState('');
   const [planFilter, setPlanFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  
+
   // Clases state
   const [showClasesModal, setShowClasesModal] = useState(false);
   const [availableClases, setAvailableClases] = useState([]);
@@ -240,7 +240,7 @@ export default function Socios() {
   const [socioPagos, setSocioPagos] = useState([]);
   const [loadingPagos, setLoadingPagos] = useState(false);
   const [allPagosLoaded, setAllPagosLoaded] = useState(false);
-  
+
   const [socioRutinas, setSocioRutinas] = useState([]);
   const [loadingRutinas, setLoadingRutinas] = useState(false);
 
@@ -291,6 +291,12 @@ export default function Socios() {
     {
       key: 'sucursal', label: 'Sucursal', render: (r) => {
         if (!r.sucursal_id) return <span className="text-gray-500 italic">Sin sucursal</span>;
+        const s = sucursales.find(s => s.id === r.sucursal_id);
+        return s ? s.nombre : 'Desconocida';
+      },
+      sortValue: (r) => {
+        if (!r.sucursal_id) return '';
+
         const s = sucursales.find(s => s.id === r.sucursal_id);
         return s ? s.nombre : 'Desconocida';
       }
@@ -426,8 +432,8 @@ export default function Socios() {
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-lg font-semibold text-gray-200">Información Personal</h3>
                 <div className="flex gap-2">
-                  <button onClick={() => { setProfileSocio(null); openEdit(profileSocio); }} className="btn-secondary py-1 px-3 text-sm flex items-center gap-1"><Pencil className="w-4 h-4"/> Editar</button>
-                  <button onClick={() => { setProfileSocio(null); setConfirmBaja(profileSocio); }} className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-1 px-3 rounded text-sm transition-colors flex items-center gap-1"><Trash2 className="w-4 h-4"/> Baja</button>
+                  <button onClick={() => { setProfileSocio(null); openEdit(profileSocio); }} className="btn-secondary py-1 px-3 text-sm flex items-center gap-1"><Pencil className="w-4 h-4" /> Editar</button>
+                  <button onClick={() => { setProfileSocio(null); setConfirmBaja(profileSocio); }} className="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-1 px-3 rounded text-sm transition-colors flex items-center gap-1"><Trash2 className="w-4 h-4" /> Baja</button>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 text-sm">
@@ -449,7 +455,7 @@ export default function Socios() {
                   setShowClasesModal(true);
                 }} className="btn-primary py-1 px-3 text-sm">+ Inscribirse a Clase</button>
               </div>
-              
+
               {!profileSocio.clases || profileSocio.clases.length === 0 ? (
                 <p className="text-gray-500 italic">No está inscripto a ninguna clase.</p>
               ) : (
@@ -460,13 +466,13 @@ export default function Socios() {
                         <p className="font-medium text-gray-200">{c.especialidad}</p>
                         <p className="text-xs text-gray-400">Prof: {c.profesor ? c.profesor.nombre + ' ' + c.profesor.apellido : 'N/A'}</p>
                       </div>
-                      <button 
+                      <button
                         onClick={async () => {
                           if (!confirm("¿Seguro que deseas salir de esta clase?")) return;
                           try {
                             await api.delete(`/clases/${c.id}/socios/${profileSocio.id}`);
                             fetchSocios();
-                            setProfileSocio({...profileSocio, clases: profileSocio.clases.filter(cl => cl.id !== c.id)});
+                            setProfileSocio({ ...profileSocio, clases: profileSocio.clases.filter(cl => cl.id !== c.id) });
                           } catch (e) { alert("Error al salir de la clase"); }
                         }}
                         className="bg-red-500/10 text-red-400 hover:bg-red-500/20 px-2 py-1 rounded text-xs transition-colors border border-red-500/20"
@@ -482,7 +488,7 @@ export default function Socios() {
             {/* Rutinas Asignadas */}
             <div className="bg-surface-800/80 border border-gray-700/50 rounded-lg p-5 mb-6">
               <h3 className="text-lg font-semibold text-gray-200 mb-4">Rutinas Asignadas</h3>
-              
+
               {loadingRutinas ? (
                 <p className="text-gray-400">Cargando rutinas...</p>
               ) : socioRutinas.length === 0 ? (
@@ -559,7 +565,7 @@ export default function Socios() {
             </h2>
             {error && (
               <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg p-3 mb-4 animate-fade-in flex items-start gap-2">
-                <span className="mt-0.5"><AlertTriangle className="w-4 h-4"/></span>
+                <span className="mt-0.5"><AlertTriangle className="w-4 h-4" /></span>
                 <span>{error}</span>
               </div>
             )}
@@ -678,7 +684,7 @@ export default function Socios() {
               {!editing && form.plan_id && selectedPlan && (
                 <div className="bg-surface-800/50 border border-gray-700/50 rounded-lg p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-gray-200 flex items-center gap-2"><CreditCard className="w-4 h-4"/> Pago Inicial</h3>
+                    <h3 className="text-sm font-semibold text-gray-200 flex items-center gap-2"><CreditCard className="w-4 h-4" /> Pago Inicial</h3>
                     <span className="text-xs text-gray-400">Precio del plan: <span className="text-primary-400 font-semibold">${Number(selectedPlan.precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span></span>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
@@ -716,7 +722,7 @@ export default function Socios() {
                     if (monto <= 0) {
                       return (
                         <div className="flex items-center gap-2 text-sm bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-                          <span className="text-red-400 flex items-center gap-2"><AlertTriangle className="w-4 h-4"/> Sin pago: el socio quedará en deuda por ${Number(precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
+                          <span className="text-red-400 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Sin pago: el socio quedará en deuda por ${Number(precio).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
                         </div>
                       );
                     } else if (monto < precio) {
@@ -725,7 +731,7 @@ export default function Socios() {
                       return (
                         <div className="space-y-2">
                           <div className="flex items-center gap-2 text-sm bg-orange-500/10 border border-orange-500/20 rounded-lg px-3 py-2">
-                            <span className="text-orange-400 flex items-center gap-2"><AlertTriangle className="w-4 h-4"/> Pago parcial — Faltante: ${Number(faltante).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
+                            <span className="text-orange-400 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Pago parcial — Faltante: ${Number(faltante).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</span>
                           </div>
                           <div className="w-full bg-surface-700 rounded-full h-2">
                             <div className="bg-gradient-to-r from-orange-500 to-amber-400 h-2 rounded-full transition-all duration-500" style={{ width: `${pctPaid}%` }}></div>
@@ -736,7 +742,7 @@ export default function Socios() {
                     } else {
                       return (
                         <div className="flex items-center gap-2 text-sm bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
-                          <span className="text-emerald-400 flex items-center gap-2"><CheckCircle2 className="w-4 h-4"/> Cuota completa — El socio quedará al día</span>
+                          <span className="text-emerald-400 flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Cuota completa — El socio quedará al día</span>
                         </div>
                       );
                     }
@@ -836,7 +842,7 @@ export default function Socios() {
               <h2 className="text-xl font-bold text-gray-100">Clases Disponibles</h2>
               <button onClick={() => setShowClasesModal(false)} className="text-gray-400 hover:text-white text-xl">&times;</button>
             </div>
-            
+
             <div className="mb-4">
               <input
                 type="text" placeholder="Filtrar por especialidad o profesor..."
@@ -844,17 +850,17 @@ export default function Socios() {
                 className="input-field w-full"
               />
             </div>
-            
+
             <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
               {availableClases
-                .filter(c => 
-                  c.especialidad.toLowerCase().includes(clasesSearch.toLowerCase()) || 
+                .filter(c =>
+                  c.especialidad.toLowerCase().includes(clasesSearch.toLowerCase()) ||
                   (c.profesor && c.profesor.nombre.toLowerCase().includes(clasesSearch.toLowerCase()))
                 )
                 .map(c => {
                   const isFull = c.inscriptos_count >= c.cupo_maximo;
                   const alreadyIn = profileSocio.clases?.some(cl => cl.id === c.id);
-                  
+
                   return (
                     <div key={c.id} className="bg-surface-700/80 p-4 rounded-lg flex justify-between items-center border border-gray-600/50 hover:border-primary-500/30 transition-colors">
                       <div>
@@ -876,15 +882,14 @@ export default function Socios() {
                               try {
                                 await api.post(`/clases/${c.id}/socios/${profileSocio.id}`);
                                 fetchSocios();
-                                setProfileSocio({...profileSocio, clases: [...(profileSocio.clases || []), c]});
+                                setProfileSocio({ ...profileSocio, clases: [...(profileSocio.clases || []), c] });
                                 setShowClasesModal(false);
                               } catch (e) {
                                 alert(e.response?.data?.detail || "Error al inscribirse a la clase");
                               }
                             }}
-                            className={`px-4 py-2 rounded text-sm font-semibold transition-colors ${
-                              isFull ? 'bg-gray-600 text-gray-400 cursor-not-allowed' : 'btn-primary'
-                            }`}
+                            className={`px-4 py-2 rounded text-sm font-semibold transition-colors ${isFull ? 'bg-gray-600 text-gray-400 cursor-not-allowed' : 'btn-primary'
+                              }`}
                           >
                             Unirme
                           </button>
@@ -893,7 +898,7 @@ export default function Socios() {
                     </div>
                   );
                 })}
-              
+
               {availableClases.length === 0 && !loading && (
                 <p className="text-center text-gray-500 py-8">No hay clases registradas.</p>
               )}
