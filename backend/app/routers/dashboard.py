@@ -161,12 +161,6 @@ def get_charts(
 
     # 2. Facturación Evolución (Últimos 12 meses) y Socios (Activos vs Nuevos)
     hoy = date.today()
-    if mes:
-        try:
-            target_date = datetime.strptime(mes, "%Y-%m").date()
-            hoy = target_date.replace(day=28)
-        except ValueError:
-            pass
 
     hace_12_meses = (hoy.replace(day=1) - timedelta(days=1)).replace(day=1) - timedelta(days=330)
     hace_12_meses = hace_12_meses.replace(day=1)
